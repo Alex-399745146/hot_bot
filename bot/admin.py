@@ -1,6 +1,13 @@
 from django.contrib import admin
 
-from bot.models import Attachment, DayMark, Participant, ParticipantPeriod, Period
+from bot.models import (
+    Attachment,
+    BannedUser,
+    DayMark,
+    Participant,
+    ParticipantPeriod,
+    Period,
+)
 
 
 class AttachmentInline(admin.TabularInline):
@@ -31,6 +38,23 @@ class ParticipantAdmin(admin.ModelAdmin):
     list_filter = ("sex", "dialog_state")
     readonly_fields = ("vk_id", "created_at", "updated_at", "photo_id", "photo_url")
     ordering = ("last_name", "first_name")
+    actions = ("ban_participants",)
+
+    @admin.action(description="Забанить выбранных (бот будет молча игнорировать)")
+    def ban_participants(self, request, queryset):
+        created = 0
+        for participant in queryset:
+            _, was_created = BannedUser.objects.get_or_create(vk_id=participant.vk_id)
+            created += int(was_created)
+        self.message_user(request, f"Забанено новых: {created} из {queryset.count()}")
+
+
+@admin.register(BannedUser)
+class BannedUserAdmin(admin.ModelAdmin):
+    list_display = ("vk_id", "reason", "created_at")
+    list_display_links = ("vk_id",)
+    search_fields = ("vk_id", "reason")
+    ordering = ("-created_at",)
 
 
 @admin.register(ParticipantPeriod)

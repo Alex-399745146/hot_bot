@@ -6,6 +6,7 @@ from django.core.management.base import BaseCommand
 from vk_api.bot_longpoll import VkBotEventType, VkBotLongPoll
 
 from bot.handlers import handle_message
+from bot.models import BannedUser
 from bot.services.participants import touch_participant
 from bot.services.periods import ensure_periods
 from bot.vk import build_vk
@@ -63,6 +64,11 @@ class Command(BaseCommand):
 
         if from_id <= 0:
             return  # сообщения от сообществ игнорируем
+
+        # Забаненные молча игнорируются: ни ответа, ни записи в БД.
+        if BannedUser.objects.filter(vk_id=from_id).exists():
+            logger.info("Забанен, сообщение проигнорировано: vk_id=%s", from_id)
+            return
 
         try:
             participant = touch_participant(vk, from_id)
