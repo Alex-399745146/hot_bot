@@ -11,7 +11,12 @@ from bot.flows.consent import handle_consent, show_consent
 from bot.flows.common import reset_to_menu
 from bot.flows.goals import handle_goal_habit, handle_goal_quit
 from bot.flows.menu import MENU_BUTTONS, handle_menu, show_menu
-from bot.flows.report import handle_report_menu
+from bot.flows.report import (
+    handle_chill_confirm,
+    handle_report_menu,
+    handle_sick_confirm,
+    show_report_menu,
+)
 from bot.states import DialogState
 from bot.vk import send_message
 
@@ -22,11 +27,18 @@ HELP_TEXTS = {"/help", "помощь"}
 
 # Какое состояние → какой обработчик. Пока экран один; дальше добавятся
 # GOAL_HABIT, REPORT_MENU и остальные.
+BACK_TARGETS = {
+    DialogState.REPORT_CHILL: show_report_menu,
+    DialogState.REPORT_SICK: show_report_menu,
+}
+
 HANDLERS = {
     DialogState.IDLE: handle_menu,
     DialogState.GOAL_HABIT: handle_goal_habit,
     DialogState.GOAL_QUIT: handle_goal_quit,
     DialogState.REPORT_MENU: handle_report_menu,
+    DialogState.REPORT_CHILL: handle_chill_confirm,
+    DialogState.REPORT_SICK: handle_sick_confirm,
 }
 
 
@@ -60,10 +72,12 @@ def handle_message(vk, participant, message: dict) -> None:
         return
 
     if text == texts.BTN_BACK:
-        if participant.is_consented:
-            show_menu(vk, participant)
-        else:
+        if not participant.is_consented:
             show_consent(vk, participant)
+            return
+        # «Назад» поднимается на один экран, а не всегда в меню.
+        browser = BACK_TARGETS.get(participant.dialog_state, show_menu)
+        browser(vk, participant)
         return
 
     if text.lower() in HELP_TEXTS:
