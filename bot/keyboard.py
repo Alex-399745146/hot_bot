@@ -62,6 +62,8 @@ def main_menu_keyboard(*, goals_open: bool, has_goals: bool) -> VkKeyboard:
     goals_open — сейчас открыто окно целей (29–04);
     has_goals  — цели на сезон уже заданы.
 
+    После 04 числа этаж целей и паузы скрывается целиком: остаются
+    «Отметиться», «Активность», «Календарь», «Инструкция».
     Неактивные кнопки остаются на месте, но серые: нажатие обрабатывается
     сценарием и отвечает «появится в следующей версии».
     """
@@ -74,13 +76,11 @@ def main_menu_keyboard(*, goals_open: bool, has_goals: bool) -> VkKeyboard:
     keyboard.add_button(texts.BTN_ACTIVITY, color=VkKeyboardColor.SECONDARY)
     keyboard.add_line()
 
-    goals_title = texts.BTN_GOALS_EDIT if has_goals else texts.BTN_GOALS
-    keyboard.add_button(
-        goals_title,
-        color=VkKeyboardColor.PRIMARY if goals_open else VkKeyboardColor.SECONDARY,
-    )
-    keyboard.add_button(texts.BTN_PAUSE, color=VkKeyboardColor.SECONDARY)
-    keyboard.add_line()
+    if goals_open:
+        goals_title = texts.BTN_GOALS_EDIT if has_goals else texts.BTN_GOALS
+        keyboard.add_button(goals_title, color=VkKeyboardColor.PRIMARY)
+        keyboard.add_button(texts.BTN_PAUSE, color=VkKeyboardColor.SECONDARY)
+        keyboard.add_line()
 
     keyboard.add_button(texts.BTN_CALENDAR, color=VkKeyboardColor.SECONDARY)
     keyboard.add_button(texts.BTN_INFO, color=VkKeyboardColor.PRIMARY)
