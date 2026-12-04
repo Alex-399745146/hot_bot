@@ -3,7 +3,8 @@
 import logging
 
 from bot import texts
-from bot.flows.menu import set_state, show_menu
+from bot.flows.common import set_state
+from bot.flows.menu import show_menu
 from bot.keyboard import consent_keyboard
 from bot.services.participants import give_consent, start_participation
 from bot.services.periods import join_period

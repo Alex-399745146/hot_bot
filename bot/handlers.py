@@ -8,6 +8,7 @@ import logging
 
 from bot import texts
 from bot.flows.consent import handle_consent, show_consent
+from bot.flows.goals import handle_goal_habit, handle_goal_quit
 from bot.flows.menu import handle_menu, show_menu
 from bot.states import DialogState
 from bot.vk import send_message
@@ -21,6 +22,8 @@ HELP_TEXTS = {"/help", "помощь"}
 # GOAL_HABIT, REPORT_MENU и остальные.
 HANDLERS = {
     DialogState.IDLE: handle_menu,
+    DialogState.GOAL_HABIT: handle_goal_habit,
+    DialogState.GOAL_QUIT: handle_goal_quit,
 }
 
 
@@ -36,7 +39,13 @@ def handle_message(vk, participant, message: dict) -> None:
     )
 
     # Пустое сообщение без вложений = нажали «Начать общение».
-    if not text and not message.get("attachments"):
+    # Только в меню и на согласии: во время ввода текста пустое сообщение —
+    # это пустой ответ, его должен обработать сценарий экрана.
+    if (
+        not text
+        and not message.get("attachments")
+        and participant.dialog_state in {DialogState.IDLE, DialogState.CONSENT}
+    ):
         text = texts.BTN_START
 
     # Команды работают из любого состояния.

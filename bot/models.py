@@ -135,6 +135,10 @@ class Participant(models.Model):
         help_text="Техническое поле: шаг сценария, на котором бот ждёт пользователя.",
     )
 
+    # Черновик сценария: промежуточные данные до сохранения (например, первая
+    # цель, пока пользователь вводит вторую). Переживает перезапуск бота.
+    dialog_payload = models.JSONField("Черновик диалога", default=dict, blank=True)
+
     consented_at = models.DateTimeField("Согласие", null=True, blank=True)  # пусто = не дал согласие
     last_seen_at = models.DateTimeField("Последняя активность", null=True, blank=True)
 
@@ -233,8 +237,12 @@ class ParticipantPeriod(models.Model):
 
     # Пользовательские цели. Физ. активность не хранится — она системная,
     # текст лежит в constants.PHYSICAL_GOAL_TEXT.
-    goal_habit = models.CharField("Цель: привычка", max_length=200, blank=True, default="")
-    goal_quit = models.CharField("Цель: отказ", max_length=200, blank=True, default="")
+    goal_habit = models.CharField(
+        "Цель: привычка", max_length=constants.MAX_GOAL_LENGTH, blank=True, default=""
+    )
+    goal_quit = models.CharField(
+        "Цель: отказ", max_length=constants.MAX_GOAL_LENGTH, blank=True, default=""
+    )
     # Маркер «цели заданы»: None — ещё не ставил. По нему строятся кнопки меню.
     goals_set_at = models.DateTimeField("Цели зафиксированы", null=True, blank=True)
 

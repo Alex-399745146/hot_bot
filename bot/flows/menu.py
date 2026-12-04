@@ -7,11 +7,12 @@ from datetime import date
 from django.utils import timezone
 
 from bot import texts
+from bot.flows.common import reset_to_menu
+from bot.flows.goals import start_goals
 from bot.keyboard import main_menu_keyboard
 from bot.models import ParticipantPeriod, Period
 from bot.services.participants import start_participation
 from bot.services.periods import join_period, next_goals_period
-from bot.states import DialogState
 from bot.vk import send_message
 
 logger = logging.getLogger("bot")
@@ -32,13 +33,6 @@ class MenuContext:
         if self.next_goals_from and self.next_goals_to:
             return self.next_goals_from, self.next_goals_to
         return self.period.goals_from, self.period.goals_to
-
-
-def set_state(participant, state: str) -> None:
-    """Единая точка смены состояния диалога."""
-    if participant.dialog_state != state:
-        participant.dialog_state = state
-        participant.save(update_fields=("dialog_state", "updated_at"))
 
 
 def get_context(participant, today: date | None = None) -> MenuContext:
@@ -88,7 +82,7 @@ def show_menu(vk, participant, prefix: str = "") -> None:
 
     text = f"{prefix}\n\n{body}" if prefix else body
 
-    set_state(participant, DialogState.IDLE)
+    reset_to_menu(participant)
     send_message(
         vk,
         participant.vk_id,
@@ -113,7 +107,7 @@ def handle_menu(vk, participant, text: str) -> None:
 
     if text in {texts.BTN_GOALS, texts.BTN_GOALS_EDIT}:
         if context.period and context.goals_open:
-            send_message(vk, participant.vk_id, texts.COMING_SOON.format(title=text))
+            start_goals(vk, participant)
         elif context.period:
             goals_from, goals_to = context.next_window()
             send_message(

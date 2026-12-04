@@ -12,6 +12,13 @@ def consent_keyboard() -> VkKeyboard:
     return keyboard
 
 
+def back_keyboard() -> VkKeyboard:
+    """Клавиатура вложенных экранов: только «Назад»."""
+    keyboard = VkKeyboard(one_time=False, inline=False)
+    keyboard.add_button(texts.BTN_BACK, color=VkKeyboardColor.SECONDARY)
+    return keyboard
+
+
 def main_menu_keyboard(*, goals_open: bool, has_goals: bool) -> VkKeyboard:
     """Главное меню.
 
