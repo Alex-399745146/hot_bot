@@ -1,0 +1,135 @@
+"""Главное меню: состояние экрана и обработка кнопок."""
+
+import logging
+from dataclasses import dataclass
+from datetime import date
+
+from django.utils import timezone
+
+from bot import texts
+from bot.keyboard import main_menu_keyboard
+from bot.models import ParticipantPeriod, Period
+from bot.services.participants import start_participation
+from bot.services.periods import join_period, next_goals_period
+from bot.states import DialogState
+from bot.vk import send_message
+
+logger = logging.getLogger("bot")
+
+
+@dataclass(frozen=True)
+class MenuContext:
+    """Что нужно знать, чтобы нарисовать меню."""
+
+    period: Period | None
+    has_goals: bool
+    goals_open: bool
+    next_goals_from: date | None = None
+    next_goals_to: date | None = None
+
+    def next_window(self) -> tuple[date, date]:
+        """Ближайшее будущее окно целей; если данных нет — окно текущего сезона."""
+        if self.next_goals_from and self.next_goals_to:
+            return self.next_goals_from, self.next_goals_to
+        return self.period.goals_from, self.period.goals_to
+
+
+def set_state(participant, state: str) -> None:
+    """Единая точка смены состояния диалога."""
+    if participant.dialog_state != state:
+        participant.dialog_state = state
+        participant.save(update_fields=("dialog_state", "updated_at"))
+
+
+def get_context(participant, today: date | None = None) -> MenuContext:
+    today = today or timezone.localdate()
+    period = join_period(today)
+
+    if period is None:
+        return MenuContext(period=None, has_goals=False, goals_open=False)
+
+    start_participation(participant, period)
+
+    has_goals = ParticipantPeriod.objects.filter(
+        participant=participant,
+        period=period,
+        goals_set_at__isnull=False,
+    ).exists()
+
+    goals_open = period.goals_from <= today <= period.goals_to
+    upcoming = next_goals_period(today)
+
+    return MenuContext(
+        period=period,
+        has_goals=has_goals,
+        goals_open=goals_open,
+        next_goals_from=upcoming.goals_from if upcoming else None,
+        next_goals_to=upcoming.goals_to if upcoming else None,
+    )
+
+
+def show_menu(vk, participant, prefix: str = "") -> None:
+    """Показать главное меню (или экран ожидания сезона)."""
+    context = get_context(participant)
+
+    if context.period is None:
+        send_message(vk, participant.vk_id, texts.SEASON_NOT_OPEN)
+        return
+
+    if context.has_goals or context.goals_open:
+        body = texts.MENU_TEXT
+    else:
+        goals_from, goals_to = context.next_window()
+        body = texts.WAITING_SEASON.format(
+            period=context.period.label,
+            goals_from=f"{goals_from:%d.%m}",
+            goals_to=f"{goals_to:%d.%m}",
+        )
+
+    text = f"{prefix}\n\n{body}" if prefix else body
+
+    set_state(participant, DialogState.IDLE)
+    send_message(
+        vk,
+        participant.vk_id,
+        text,
+        keyboard=main_menu_keyboard(
+            goals_open=context.goals_open,
+            has_goals=context.has_goals,
+        ),
+    )
+
+
+def handle_menu(vk, participant, text: str) -> None:
+    """Нажатия в главном меню."""
+    context = get_context(participant)
+
+    if text == texts.BTN_REPORT:
+        if not context.has_goals:
+            send_message(vk, participant.vk_id, texts.GOALS_REQUIRED)
+        else:
+            send_message(vk, participant.vk_id, texts.COMING_SOON.format(title=text))
+        return
+
+    if text in {texts.BTN_GOALS, texts.BTN_GOALS_EDIT}:
+        if context.period and context.goals_open:
+            send_message(vk, participant.vk_id, texts.COMING_SOON.format(title=text))
+        elif context.period:
+            goals_from, goals_to = context.next_window()
+            send_message(
+                vk,
+                participant.vk_id,
+                texts.GOALS_CLOSED.format(
+                    goals_from=f"{goals_from:%d.%m}",
+                    goals_to=f"{goals_to:%d.%m}",
+                ),
+            )
+        else:
+            send_message(vk, participant.vk_id, texts.SEASON_NOT_OPEN)
+        return
+
+    if text in {texts.BTN_ACTIVITY, texts.BTN_PAUSE, texts.BTN_CALENDAR, texts.BTN_INFO}:
+        send_message(vk, participant.vk_id, texts.COMING_SOON.format(title=text))
+        return
+
+    send_message(vk, participant.vk_id, texts.UNKNOWN_TEXT)

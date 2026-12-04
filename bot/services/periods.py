@@ -78,3 +78,9 @@ def join_period(today: date | None = None) -> Period | None:
     """
     today = today or timezone.localdate()
     return goals_period(today) or current_period(today)
+
+
+def next_goals_period(today: date | None = None) -> Period | None:
+    """Ближайший сезон, окно целей которого ещё не началось."""
+    today = today or timezone.localdate()
+    return Period.objects.filter(goals_from__gt=today).order_by("goals_from").first()
