@@ -69,3 +69,12 @@ def goals_period(today: date | None = None) -> Period | None:
     """Период, в окно целей которого попадает дата (цели ставятся на будущий месяц)."""
     today = today or timezone.localdate()
     return Period.objects.filter(goals_from__lte=today, goals_to__gte=today).first()
+
+
+def join_period(today: date | None = None) -> Period | None:
+    """Сезон, в который вступает человек.
+
+    В окне целей (29–04) это будущий сезон, иначе — текущий.
+    """
+    today = today or timezone.localdate()
+    return goals_period(today) or current_period(today)

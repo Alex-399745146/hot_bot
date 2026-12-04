@@ -2,29 +2,29 @@
 
 Схема связей (1 ── N — «один ко многим»):
 
-    Period                сезон: «Декабрь 2026», работа 01–28 + окно целей
+    Period сезон: «Декабрь 2026», работа 01–28 + окно целей
       │
       │ 1 ── N
       ▼
-    ParticipantPeriod     участие человека в сезоне: цели, статус, пауза
+    ParticipantPeriod участие человека в сезоне: цели, статус, пауза
       ▲
       │ N ── 1
       │
-    Participant           человек: профиль из VK, согласие, шаг диалога
+    Participant человек: профиль из VK, согласие, шаг диалога
       │
       │ 1 ── N (через ParticipantPeriod)
       ▼
-    DayMark               день участника: дата + статус дня
+    DayMark день участника: дата + статус дня
       │
       │ 1 ── N
       ▼
-    Attachment            фото/видео к отметке
+    Attachment фото/видео к отметке
 
 Инварианты (гарантируются ограничениями в БД):
 
-- один сезон на календарный месяц            — Period (year, month);
-- одно участие человека в сезоне             — ParticipantPeriod (participant, period);
-- одна отметка на день                        — DayMark (participant_period, date).
+- один сезон на календарный месяц   — Period (year, month);
+- одно участие человека в сезоне    — ParticipantPeriod (participant, period);
+- одна отметка на день              — DayMark (participant_period, date).
 
 Состояние диалога (FSM) — не бизнес-данные, вынесено в bot/states.py.
 Все лимиты и пороги — в bot/constants.py.

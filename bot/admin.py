@@ -35,12 +35,16 @@ class ParticipantAdmin(admin.ModelAdmin):
 
 @admin.register(ParticipantPeriod)
 class ParticipantPeriodAdmin(admin.ModelAdmin):
-    list_display = ("participant", "period", "status", "has_goals", "goal_habit", "goal_quit")
-    list_display_links = ("participant",)
+    list_display = ("participant_name", "period", "status", "has_goals", "goal_habit", "goal_quit")
+    list_display_links = ("participant_name",)
     list_filter = ("status", ("period", admin.RelatedOnlyFieldListFilter))
     search_fields = ("participant__full_name", "participant__vk_id", "goal_habit", "goal_quit")
     autocomplete_fields = ("participant", "period")
     readonly_fields = ("created_at",)
+
+    @admin.display(description="Участник")
+    def participant_name(self, obj):
+        return obj.participant
 
     @admin.display(boolean=True, description="Цели есть")
     def has_goals(self, obj):

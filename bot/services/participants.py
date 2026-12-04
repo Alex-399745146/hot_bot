@@ -4,7 +4,7 @@ import logging
 
 from django.utils import timezone
 
-from bot.models import Participant
+from bot.models import Participant, ParticipantPeriod, Period
 
 logger = logging.getLogger("bot")
 
@@ -46,3 +46,17 @@ def touch_participant(vk, vk_id: int) -> Participant:
     participant.last_seen_at = timezone.now()
     participant.save(update_fields=("last_seen_at", "updated_at"))
     return participant
+
+
+def give_consent(participant: Participant) -> Participant:
+    """Зафиксировать согласие на обработку данных (один раз)."""
+    if participant.consented_at is None:
+        participant.consented_at = timezone.now()
+        participant.save(update_fields=("consented_at", "updated_at"))
+        logger.info("Согласие получено: vk_id=%s", participant.vk_id)
+    return participant
+
+
+def start_participation(participant: Participant, period: Period) -> tuple[ParticipantPeriod, bool]:
+    """Завести участие в сезоне, если его ещё нет. Повторный вызов не дублирует."""
+    return ParticipantPeriod.objects.get_or_create(participant=participant, period=period)
