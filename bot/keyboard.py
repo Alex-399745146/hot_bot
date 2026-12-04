@@ -19,6 +19,18 @@ def back_keyboard() -> VkKeyboard:
     return keyboard
 
 
+def report_keyboard() -> VkKeyboard:
+    """Экран «Отметиться»: статус дня + назад."""
+    keyboard = VkKeyboard(one_time=False, inline=False)
+    keyboard.add_button(texts.BTN_DAY_DONE, color=VkKeyboardColor.POSITIVE)
+    keyboard.add_button(texts.BTN_DAY_CHILL, color=VkKeyboardColor.NEGATIVE)
+    keyboard.add_line()
+    keyboard.add_button(texts.BTN_DAY_SICK, color=VkKeyboardColor.SECONDARY)
+    keyboard.add_line()
+    keyboard.add_button(texts.BTN_BACK, color=VkKeyboardColor.SECONDARY)
+    return keyboard
+
+
 def main_menu_keyboard(*, goals_open: bool, has_goals: bool) -> VkKeyboard:
     """Главное меню.
 

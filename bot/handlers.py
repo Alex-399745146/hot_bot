@@ -8,8 +8,10 @@ import logging
 
 from bot import texts
 from bot.flows.consent import handle_consent, show_consent
+from bot.flows.common import reset_to_menu
 from bot.flows.goals import handle_goal_habit, handle_goal_quit
-from bot.flows.menu import handle_menu, show_menu
+from bot.flows.menu import MENU_BUTTONS, handle_menu, show_menu
+from bot.flows.report import handle_report_menu
 from bot.states import DialogState
 from bot.vk import send_message
 
@@ -24,6 +26,7 @@ HANDLERS = {
     DialogState.IDLE: handle_menu,
     DialogState.GOAL_HABIT: handle_goal_habit,
     DialogState.GOAL_QUIT: handle_goal_quit,
+    DialogState.REPORT_MENU: handle_report_menu,
 }
 
 
@@ -70,6 +73,12 @@ def handle_message(vk, participant, message: dict) -> None:
     # Без согласия дальше не пускаем.
     if not participant.is_consented:
         handle_consent(vk, participant, text)
+        return
+
+    # Кнопка меню, нажатая на вложенном экране, возвращает в меню.
+    if text in MENU_BUTTONS and participant.dialog_state != DialogState.IDLE:
+        reset_to_menu(participant)
+        handle_menu(vk, participant, text)
         return
 
     handler = HANDLERS.get(participant.dialog_state, handle_menu)

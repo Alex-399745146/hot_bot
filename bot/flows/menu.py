@@ -9,6 +9,7 @@ from django.utils import timezone
 from bot import texts
 from bot.flows.common import reset_to_menu
 from bot.flows.goals import start_goals
+from bot.flows.report import show_report_menu
 from bot.keyboard import main_menu_keyboard
 from bot.models import ParticipantPeriod, Period
 from bot.services.participants import start_participation
@@ -16,6 +17,17 @@ from bot.services.periods import join_period, next_goals_period
 from bot.vk import send_message
 
 logger = logging.getLogger("bot")
+
+# Кнопки главного меню: работают из любого состояния.
+MENU_BUTTONS = {
+    texts.BTN_REPORT,
+    texts.BTN_ACTIVITY,
+    texts.BTN_GOALS,
+    texts.BTN_GOALS_EDIT,
+    texts.BTN_PAUSE,
+    texts.BTN_CALENDAR,
+    texts.BTN_INFO,
+}
 
 
 @dataclass(frozen=True)
@@ -102,7 +114,7 @@ def handle_menu(vk, participant, text: str) -> None:
         if not context.has_goals:
             send_message(vk, participant.vk_id, texts.GOALS_REQUIRED)
         else:
-            send_message(vk, participant.vk_id, texts.COMING_SOON.format(title=text))
+            show_report_menu(vk, participant)
         return
 
     if text in {texts.BTN_GOALS, texts.BTN_GOALS_EDIT}:
