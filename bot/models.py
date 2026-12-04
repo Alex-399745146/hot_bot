@@ -1,3 +1,16 @@
+"""Модели данных.
+
+Порядок — по жизненному циклу, от общего к частному:
+
+    Period            сезон: декабрь 2026 (01–28 + окно целей)
+     └ Participant    человек: профиль из VK
+        └ ParticipantPeriod  его участие в сезоне: цели, пауза, статус
+           └ DayMark           его день: дата + статус дня
+              └ Attachment      фото/видео к этому дню
+
+Состояние диалога (FSM) живёт отдельно — в bot/states.py.
+"""
+
 from pathlib import Path
 from uuid import uuid4
 
@@ -5,6 +18,11 @@ from django.db import models
 from django.utils import timezone
 
 from bot import constants
+from bot.states import DialogState
+
+# ---------------------------------------------------------------------------
+# Сезон
+# ---------------------------------------------------------------------------
 
 
 class Period(models.Model):
@@ -34,23 +52,22 @@ class Period(models.Model):
         return f"{constants.MONTH_NAMES_RU[self.month]} {self.year}"
 
 
+# ---------------------------------------------------------------------------
+# Люди
+# ---------------------------------------------------------------------------
+
+
 class Participant(models.Model):
-    """Профиль участника. Цели и участие живут в ParticipantPeriod."""
+    """Профиль участника.
+
+    Здесь только данные человека и техническое состояние диалога.
+    Цели, пауза и участие живут в ParticipantPeriod.
+    """
 
     class Sex(models.IntegerChoices):
         UNKNOWN = 0, "—"
         FEMALE = 1, "Ж"
         MALE = 2, "М"
-
-    class State(models.TextChoices):
-        IDLE = "", "Меню"
-        CONSENT = "consent", "Согласие"
-        GOAL_HABIT = "goal_habit", "Ввод привычки"
-        GOAL_QUIT = "goal_quit", "Ввод отказа"
-        REPORT_MENU = "report_menu", "Выбор статуса дня"
-        REPORT_DONE = "report_done", "День выполнен"
-        REPORT_CHILL = "report_chill", "Подтверждение Chill"
-        REPORT_SICK = "report_sick", "Больничный"
 
     vk_id = models.PositiveBigIntegerField("VK ID", unique=True)
 
@@ -61,19 +78,20 @@ class Participant(models.Model):
         max_length=150,
         blank=True,
         default="",
-        help_text="Заполняется из VK как «Фамилия Имя», правится вручную.",
+        help_text="Заполняется из VK как «Фамилия Имя», правится вручную организатором.",
     )
     sex = models.PositiveSmallIntegerField("Пол", choices=Sex, default=Sex.UNKNOWN)
 
     photo_id = models.CharField("ID фото ВК", max_length=100, blank=True, default="")
     photo_url = models.TextField("URL фото 200px", blank=True, default="")
 
-    state = models.CharField(
+    dialog_state = models.CharField(
         "Состояние диалога",
         max_length=40,
-        choices=State,
+        choices=DialogState,
         blank=True,
-        default=State.IDLE,
+        default=DialogState.IDLE,
+        help_text="Техническое поле: шаг сценария, на котором бот ждёт пользователя.",
     )
     consented_at = models.DateTimeField("Согласие", null=True, blank=True)
     last_seen_at = models.DateTimeField("Последняя активность", null=True, blank=True)
@@ -94,8 +112,16 @@ class Participant(models.Model):
         return self.consented_at is not None
 
 
+# ---------------------------------------------------------------------------
+# Участие в сезоне
+# ---------------------------------------------------------------------------
+
+
 class ParticipantPeriod(models.Model):
-    """Участие участника в конкретном периоде: цели, статус, пауза."""
+    """Участие участника в конкретном сезоне: цели, статус, пауза.
+
+    Одна запись = один человек в одном сезоне. История сезонов сохраняется.
+    """
 
     class Status(models.TextChoices):
         PARTICIPATING = "participating", "Участвует"
@@ -148,8 +174,17 @@ class ParticipantPeriod(models.Model):
         return self.goals_set_at is not None
 
 
+# ---------------------------------------------------------------------------
+# Дни и отметки
+# ---------------------------------------------------------------------------
+
+
 class DayMark(models.Model):
-    """Отметка участника за конкретный день периода. Один день — один статус."""
+    """Отметка участника за конкретный день сезона.
+
+    Это и есть «сущность дня»: у каждого участника свой день со своим статусом.
+    Один день — один статус, что гарантируется уникальным ограничением.
+    """
 
     class Status(models.TextChoices):
         DONE = "done", "✔️ День выполнен"
@@ -190,6 +225,11 @@ class DayMark(models.Model):
 
     def __str__(self):
         return f"{self.participant_period.participant} {self.date}: {self.get_status_display()}"
+
+
+# ---------------------------------------------------------------------------
+# Файлы
+# ---------------------------------------------------------------------------
 
 
 def attachment_path(instance: "Attachment", filename: str) -> str:

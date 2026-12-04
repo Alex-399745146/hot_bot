@@ -1,7 +1,7 @@
 """Обработка входящих сообщений.
 
 Шаг 4: каркас. Настоящие сценарии появятся на шагах 5–10,
-диспетчер по participant.state подключим там же.
+диспетчер по participant.dialog_state подключим там же.
 """
 
 import logging
@@ -22,7 +22,7 @@ def handle_message(vk, participant, message: dict) -> None:
     logger.debug(
         "Обработка: vk_id=%s state=%r text=%r attachments=%s",
         participant.vk_id,
-        participant.state,
+        participant.dialog_state,
         text,
         [item.get("type") for item in message.get("attachments", [])],
     )

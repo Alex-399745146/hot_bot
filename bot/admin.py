@@ -25,10 +25,10 @@ class PeriodAdmin(admin.ModelAdmin):
 
 @admin.register(Participant)
 class ParticipantAdmin(admin.ModelAdmin):
-    list_display = ("vk_id", "full_name", "sex", "state", "consented_at", "last_seen_at")
+    list_display = ("vk_id", "full_name", "sex", "dialog_state", "consented_at", "last_seen_at")
     list_display_links = ("vk_id", "full_name")
     search_fields = ("vk_id", "full_name", "first_name", "last_name")
-    list_filter = ("sex", "state")
+    list_filter = ("sex", "dialog_state")
     readonly_fields = ("vk_id", "created_at", "updated_at", "photo_id", "photo_url")
     ordering = ("last_name", "first_name")
 
