@@ -1,0 +1,61 @@
+import logging
+import time
+
+from django.conf import settings
+from django.core.management.base import BaseCommand
+from vk_api.bot_longpoll import VkBotEventType, VkBotLongPoll
+
+from bot.handlers import handle_message
+from bot.services.participants import touch_participant
+from bot.services.periods import ensure_periods
+from bot.vk import build_vk
+
+logger = logging.getLogger("bot")
+
+RECONNECT_DELAY_SECONDS = 5
+
+
+class Command(BaseCommand):
+    help = "Запустить бота: LongPoll и приём сообщений сообщества."
+
+    def handle(self, *args, **options):
+        try:
+            vk = build_vk()
+        except RuntimeError as exc:
+            self.stderr.write(self.style.ERROR(str(exc)))
+            return
+
+        for period in ensure_periods():
+            logger.info("Создан период %s", period)
+
+        longpoll = VkBotLongPoll(vk, settings.VK_GROUP_ID)
+
+        self.stdout.write("Бот запущен. Ctrl+C — остановить.")
+        logger.info("LongPoll запущен, группа %s", settings.VK_GROUP_ID)
+
+        while True:
+            try:
+                for event in longpoll.listen():
+                    self._handle_event(vk, event)
+            except KeyboardInterrupt:
+                self.stdout.write("Остановлено.")
+                logger.info("Бот остановлен пользователем")
+                return
+            except Exception:
+                logger.exception("LongPoll упал, переподключение через %s сек.", RECONNECT_DELAY_SECONDS)
+                time.sleep(RECONNECT_DELAY_SECONDS)
+
+    def _handle_event(self, vk, event) -> None:
+        if event.type != VkBotEventType.MESSAGE_NEW:
+            return
+
+        message = event.object.message
+        from_id = message.get("from_id", 0)
+        if from_id <= 0:
+            return  # сообщения от сообществ игнорируем
+
+        try:
+            participant = touch_participant(vk, from_id)
+            handle_message(vk, participant, message)
+        except Exception:
+            logger.exception("Ошибка обработки сообщения от %s", from_id)
