@@ -1,8 +1,17 @@
-"""Клавиатуры VK. Вёрстка кнопок — здесь, логика — в сценариях."""
+"""Клавиатуры VK. Вёрстка кнопок — здесь, логика — в сценариях.
+
+Правило: где есть «Назад», рядом всегда есть «Главное меню».
+"""
 
 from vk_api.keyboard import VkKeyboard, VkKeyboardColor
 
 from bot import texts
+
+
+def _back_row(keyboard: VkKeyboard) -> None:
+    """Пара кнопок навигации: «Назад» + «Главное меню»."""
+    keyboard.add_button(texts.BTN_BACK, color=VkKeyboardColor.SECONDARY)
+    keyboard.add_button(texts.BTN_MAIN_MENU, color=VkKeyboardColor.SECONDARY)
 
 
 def consent_keyboard() -> VkKeyboard:
@@ -13,35 +22,37 @@ def consent_keyboard() -> VkKeyboard:
 
 
 def back_keyboard() -> VkKeyboard:
-    """Клавиатура вложенных экранов: только «Назад»."""
+    """Клавиатура вложенных экранов: «Назад» и «Главное меню»."""
     keyboard = VkKeyboard(one_time=False, inline=False)
-    keyboard.add_button(texts.BTN_BACK, color=VkKeyboardColor.SECONDARY)
+    _back_row(keyboard)
     return keyboard
 
 
 def report_keyboard() -> VkKeyboard:
-    """Экран «Отметиться»: статус дня + назад."""
+    """Экран «Отметиться»: статус дня + навигация."""
     keyboard = VkKeyboard(one_time=False, inline=False)
     keyboard.add_button(texts.BTN_DAY_DONE, color=VkKeyboardColor.POSITIVE)
     keyboard.add_button(texts.BTN_DAY_CHILL, color=VkKeyboardColor.NEGATIVE)
     keyboard.add_line()
     keyboard.add_button(texts.BTN_DAY_SICK, color=VkKeyboardColor.SECONDARY)
     keyboard.add_line()
-    keyboard.add_button(texts.BTN_BACK, color=VkKeyboardColor.SECONDARY)
+    _back_row(keyboard)
     return keyboard
 
 
 def chill_keyboard() -> VkKeyboard:
     keyboard = VkKeyboard(one_time=False, inline=False)
     keyboard.add_button(texts.BTN_CONFIRM, color=VkKeyboardColor.POSITIVE)
-    keyboard.add_button(texts.BTN_BACK, color=VkKeyboardColor.SECONDARY)
+    keyboard.add_line()
+    _back_row(keyboard)
     return keyboard
 
 
 def sick_keyboard() -> VkKeyboard:
     keyboard = VkKeyboard(one_time=False, inline=False)
     keyboard.add_button(texts.BTN_SICK_NOTIFIED, color=VkKeyboardColor.POSITIVE)
-    keyboard.add_button(texts.BTN_BACK, color=VkKeyboardColor.SECONDARY)
+    keyboard.add_line()
+    _back_row(keyboard)
     return keyboard
 
 

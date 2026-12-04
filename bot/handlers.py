@@ -80,6 +80,13 @@ def handle_message(vk, participant, message: dict) -> None:
         browser(vk, participant)
         return
 
+    if text == texts.BTN_MAIN_MENU:
+        if participant.is_consented:
+            show_menu(vk, participant)
+        else:
+            show_consent(vk, participant)
+        return
+
     if text.lower() in HELP_TEXTS:
         send_message(vk, participant.vk_id, texts.COMING_SOON.format(title=texts.BTN_INFO))
         return
