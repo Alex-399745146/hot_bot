@@ -226,6 +226,16 @@ class DayMark(models.Model):
     def __str__(self):
         return f"{self.participant_period.participant} {self.date}: {self.get_status_display()}"
 
+    @property
+    def day_number(self) -> int:
+        """Номер дня в сезоне: 1–28. Совпадает с числом месяца."""
+        return self.date.day
+
+    @property
+    def week_number(self) -> int:
+        """Неделя сезона: 1–4, по 7 дней."""
+        return (self.date.day - 1) // 7 + 1
+
 
 # ---------------------------------------------------------------------------
 # Файлы
