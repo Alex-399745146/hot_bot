@@ -51,6 +51,16 @@ class Command(BaseCommand):
 
         message = event.object.message
         from_id = message.get("from_id", 0)
+
+        logger.debug(
+            "Событие %s: from_id=%s text=%r payload=%r attachments=%s",
+            event.type,
+            from_id,
+            message.get("text"),
+            message.get("payload"),
+            [item.get("type") for item in message.get("attachments", [])],
+        )
+
         if from_id <= 0:
             return  # сообщения от сообществ игнорируем
 
