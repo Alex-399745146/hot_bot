@@ -40,6 +40,15 @@ copy .env.example .env
 
 Бот не видит сообщения от других ботов и сообществ.
 
+## Команды
+
+```bash
+.venv\Scripts\python.exe manage.py ensure_periods    # создать периоды
+.venv\Scripts\python.exe manage.py close_days        # закрыть прошедшие дни (Chill)
+```
+
+`close_days` также вызывается при старте бота и дальше не чаще раза в час — пока бот работает, дни закрываются сами.
+
 ## Структура
 
 ```

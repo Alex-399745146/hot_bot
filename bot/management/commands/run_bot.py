@@ -7,6 +7,7 @@ from vk_api.bot_longpoll import VkBotEventType, VkBotLongPoll
 
 from bot.handlers import handle_message
 from bot.models import BannedUser
+from bot.services.closing import close_days
 from bot.services.participants import touch_participant
 from bot.services.periods import ensure_periods
 from bot.vk import build_vk
@@ -14,6 +15,11 @@ from bot.vk import build_vk
 logger = logging.getLogger("bot")
 
 RECONNECT_DELAY_SECONDS = 5
+
+# Как часто проверять закрытие дней, пока бот работает.
+CLOSE_INTERVAL_SECONDS = 3600
+
+_last_close_at = 0.0
 
 
 class Command(BaseCommand):
@@ -28,6 +34,8 @@ class Command(BaseCommand):
 
         for period in ensure_periods():
             logger.info("Создан период %s", period)
+
+        self._close_days()
 
         longpoll = VkBotLongPoll(vk, settings.VK_GROUP_ID)
 
@@ -47,6 +55,8 @@ class Command(BaseCommand):
                 time.sleep(RECONNECT_DELAY_SECONDS)
 
     def _handle_event(self, vk, event) -> None:
+        self._close_days()
+
         if event.type != VkBotEventType.MESSAGE_NEW:
             return
 
@@ -75,3 +85,21 @@ class Command(BaseCommand):
             handle_message(vk, participant, message)
         except Exception:
             logger.exception("Ошибка обработки сообщения от %s", from_id)
+
+    def _close_days(self) -> None:
+        """Закрыть прошедшие дни, но не чаще раза в час."""
+        global _last_close_at
+
+        now = time.monotonic()
+        if now - _last_close_at < CLOSE_INTERVAL_SECONDS:
+            return
+        _last_close_at = now
+
+        try:
+            created = close_days()
+        except Exception:
+            logger.exception("Не удалось закрыть прошедшие дни")
+            return
+
+        if created:
+            logger.info("Закрыто дней без отметки: %s", created)
