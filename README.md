@@ -11,11 +11,21 @@
 
 ## Установка
 
+**Git Bash** (как у тебя в VS Code):
+
 ```bash
+cd /c/Python/Projects/hot_bot
+py -3.13 -m venv .venv
+.venv/Scripts/python.exe -m pip install -r requirements.txt
+cp .env.example .env
+```
+
+**PowerShell / cmd:**
+
+```bat
 cd C:\Python\Projects\hot_bot
 py -3.13 -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
+.venv\Scripts\python.exe -m pip install -r requirements.txt
 copy .env.example .env
 ```
 
@@ -23,29 +33,48 @@ copy .env.example .env
 
 ## Запуск
 
+Два отдельных терминала.
+
+**Git Bash:**
+
 ```bash
 # админка
-.venv\Scripts\python.exe manage.py runserver
+.venv/Scripts/python.exe manage.py runserver
 
-# бот (отдельный терминал)
+# бот
+.venv/Scripts/python.exe manage.py run_bot
+```
+
+**PowerShell / cmd:**
+
+```bat
+.venv\Scripts\python.exe manage.py runserver
 .venv\Scripts\python.exe manage.py run_bot
 ```
+
+> В Git Bash пути только с прямыми слэшами `/`. Обратный слэш `\` там
+> считается экранированием, поэтому `.venv\Scripts\python.exe` не работает.
 
 ### Проверка, что бот жив
 
 1. В сообществе включены сообщения и LongPoll, токен выдан с правами на сообщения.
 2. Запустить `run_bot` — в консоли «Бот запущен».
-3. Написать сообществу от своего аккаунта: `/start` — приветствие, любой текст — «Принял: …».
+3. Написать сообществу от своего аккаунта: `/start` — приветствие, далее согласие и меню.
 4. Остановка — `Ctrl+C` в терминале бота.
 
 Бот не видит сообщения от других ботов и сообществ.
 
 ## Команды
 
+**Git Bash:**
+
 ```bash
-.venv\Scripts\python.exe manage.py ensure_periods    # создать периоды
-.venv\Scripts\python.exe manage.py close_days        # закрыть прошедшие дни (Chill)
+.venv/Scripts/python.exe manage.py ensure_periods    # создать периоды
+.venv/Scripts/python.exe manage.py close_days        # закрыть прошедшие дни
+.venv/Scripts/python.exe manage.py createsuperuser   # админ Django
 ```
+
+**PowerShell / cmd:** те же команды, но `.venv\Scripts\python.exe`.
 
 `close_days` также вызывается при старте бота и дальше не чаще раза в час — пока бот работает, дни закрываются сами.
 
@@ -54,12 +83,13 @@ copy .env.example .env
 ```
 config/     настройки проекта
 bot/        всё, что связано с ботом
-  constants.py   лимиты и пороги
+  constants.py   лимиты, статусы, пороги
   texts.py       тексты сообщений
   models.py      модели БД
-  services/      бизнес-логика (периоды, скоринг, закрытие дня)
+  states.py      состояния диалога
+  services/      бизнес-логика (периоды, закрытие дней, скоринг)
   flows/         сценарии диалога
-docs/       решения по ТЗ
+docs/       решения по ТЗ и план
 media/      скачанные фото отчётов
 logs/       логи
 ```
@@ -71,4 +101,4 @@ logs/       логи
 
 ## Мелочи Windows
 
-Если в консоли кракозябры вместо русского — выполнить `chcp 65001` в этом терминале.
+Если в консоли кракозябры вместо русского — `chcp 65001` в этом терминале.
