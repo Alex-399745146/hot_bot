@@ -32,6 +32,20 @@ PHYSICAL_GOAL_TEXT = "Физ.активность не менее 15 минут"
 # Максимальная длина текста цели (совпадает с полем в модели).
 MAX_GOAL_LENGTH = 200
 
+# --- Статусы дня (значения DayMark.Status) ---
+DAY_DONE = "done"
+DAY_CHILL = "chill"
+DAY_SICK = "sick"
+DAY_OP1 = "op1"
+DAY_OP0 = "op0"
+DAY_PAUSED = "paused"
+
+# Статусы, которые считаются Chill: лимит, выбывание, счётчик.
+CHILL_STATUSES = (DAY_CHILL, DAY_OP0)
+
+# Статусы, которые не приносят баллов.
+NO_POINTS_STATUSES = (DAY_CHILL, DAY_SICK, DAY_OP0, DAY_PAUSED)
+
 # --- Баллы ---
 POINTS_DONE = 1
 POINTS_OP1 = 1

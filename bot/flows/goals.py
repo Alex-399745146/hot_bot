@@ -86,6 +86,11 @@ def handle_goal_quit(vk, participant, text: str) -> None:
     participation.goals_set_at = timezone.now()
     participation.save(update_fields=("goal_habit", "goal_quit", "goals_set_at"))
 
+    # Постановка целей = участие: снимаем Паузу и закрываем пропущенные дни.
+    from bot.services.closing import close_participation
+
+    close_participation(participation)
+
     logger.info(
         "Цели сохранены: vk_id=%s period=%s habit=%r quit=%r",
         participant.vk_id,

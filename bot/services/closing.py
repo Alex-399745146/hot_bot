@@ -1,14 +1,14 @@
-"""Закрытие дней: если отметки нет, день становится Chill.
+"""Закрытие дней: Chill для пропусков, Пауза для тех, кто не начал сезон.
 
-День D закрыт, когда наступил день D+1 01:00 МСК. Это ровно условие
-``reporting_date() > D`` (см. bot/services/clock.py).
+Правила (по решениям заказчика):
 
-Правила:
-- закрываем только дни, где истёк срок (не сегодняшний и не будущие);
-- отметки организатора и любые существующие статусы не трогаем;
-- если цели поставлены не 1-го числа, дни до постановки целей остаются
-  без отметок и автоматически становятся Chill — отдельная логика не нужна;
-- участники без целей не закрываются: они ещё не участвуют в сезоне.
+- Постановка целей = заявление «я участвую». Нет целей — человек на паузе.
+- Цели поставлены до 5-го числа: прошедшие дни без отметок → Chill
+  (так заполняются «дыры» за 01…(N−1)).
+- Цели не поставлены к 5-му: все дни рабочего периода → Пауза.
+- Если цели всё-таки появились позже (правка организатора), Пауза снимается,
+  а прошедшие дни закрываются как Chill.
+- День D закрыт, когда наступило D+1 01:00 МСК, то есть ``reporting_date() > D``.
 """
 
 import logging
@@ -30,58 +30,119 @@ def day_deadline(day: date) -> datetime:
 
 
 def close_days(today: date | None = None) -> int:
-    """Проставить Chill за все просроченные дни. Идемпотентно.
-
-    Возвращает количество созданных отметок.
-    """
+    """Привести дни всех участий в актуальное состояние. Идемпотентно."""
     today = today or reporting_date()
-    last_closed = today - timedelta(days=1)
     created_total = 0
 
     participations = ParticipantPeriod.objects.select_related("period").filter(
         status=ParticipantPeriod.Status.PARTICIPATING,
-        goals_set_at__isnull=False,
     )
 
     for participation in participations:
-        period = participation.period
-        start = period.starts_on
-        end = min(period.ends_on, last_closed)
-
-        if end < start:
-            continue
-
-        existing = set(
-            DayMark.objects.filter(
-                participant_period=participation,
-                date__range=(start, end),
-            ).values_list("date", flat=True)
-        )
-
-        missing = []
-        day = start
-        while day <= end:
-            if day not in existing:
-                missing.append(
-                    DayMark(
-                        participant_period=participation,
-                        date=day,
-                        status=DayMark.Status.CHILL,
-                        source=DayMark.Source.BOT,
-                        marked_at=day_deadline(day),
-                    )
-                )
-            day += timedelta(days=1)
-
-        if missing:
-            # ignore_conflicts: гонка с отметкой, пришедшей в тот же момент.
-            DayMark.objects.bulk_create(missing, ignore_conflicts=True)
-            created_total += len(missing)
-            logger.info(
-                "Авто-chill: vk_id=%s period=%s дней=%s",
-                participation.participant.vk_id,
-                period.label,
-                len(missing),
-            )
+        created_total += close_participation(participation, today)
 
     return created_total
+
+
+def close_participation(participation: ParticipantPeriod, today: date | None = None) -> int:
+    """Закрыть дни одного участия. Возвращает количество созданных отметок."""
+    today = today or reporting_date()
+    period = participation.period
+
+    if not participation.has_goals:
+        # Решение ещё не принято — окно целей идёт, пауза не ставится.
+        if today <= period.goals_to:
+            return 0
+        return _fill_paused(participation)
+
+    # Цели есть: человек участвует, пауза больше не нужна.
+    removed, _ = participation.day_marks.filter(status=constants.DAY_PAUSED).delete()
+    if removed:
+        logger.info(
+            "Снята пауза: vk_id=%s period=%s дней=%s",
+            participation.participant.vk_id,
+            period.label,
+            removed,
+        )
+
+    return _fill_chill(participation, today)
+
+
+def _fill_chill(participation: ParticipantPeriod, today: date) -> int:
+    """Проставить Chill за прошедшие дни без отметок."""
+    period = participation.period
+    last_closed = min(period.ends_on, today - timedelta(days=1))
+
+    if last_closed < period.starts_on:
+        return 0
+
+    existing = set(
+        participation.day_marks.filter(
+            date__range=(period.starts_on, last_closed),
+        ).values_list("date", flat=True)
+    )
+
+    missing = []
+    day = period.starts_on
+    while day <= last_closed:
+        if day not in existing:
+            missing.append(
+                DayMark(
+                    participant_period=participation,
+                    date=day,
+                    status=constants.DAY_CHILL,
+                    source=DayMark.Source.BOT,
+                    marked_at=day_deadline(day),
+                )
+            )
+        day += timedelta(days=1)
+
+    if missing:
+        # ignore_conflicts: гонка с отметкой, пришедшей в тот же момент.
+        DayMark.objects.bulk_create(missing, ignore_conflicts=True)
+        logger.info(
+            "Авто-chill: vk_id=%s period=%s дней=%s",
+            participation.participant.vk_id,
+            period.label,
+            len(missing),
+        )
+
+    return len(missing)
+
+
+def _fill_paused(participation: ParticipantPeriod) -> int:
+    """Поставить Паузу на весь рабочий период (где ещё нет отметок)."""
+    period = participation.period
+
+    existing = set(
+        participation.day_marks.filter(date__range=(period.starts_on, period.ends_on)).values_list(
+            "date", flat=True
+        )
+    )
+
+    now = timezone.now()
+    missing = []
+    day = period.starts_on
+    while day <= period.ends_on:
+        if day not in existing:
+            missing.append(
+                DayMark(
+                    participant_period=participation,
+                    date=day,
+                    status=constants.DAY_PAUSED,
+                    source=DayMark.Source.BOT,
+                    marked_at=now,
+                )
+            )
+        day += timedelta(days=1)
+
+    if missing:
+        DayMark.objects.bulk_create(missing, ignore_conflicts=True)
+        logger.info(
+            "Пауза на сезон: vk_id=%s period=%s дней=%s",
+            participation.participant.vk_id,
+            period.label,
+            len(missing),
+        )
+
+    return len(missing)

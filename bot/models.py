@@ -284,17 +284,20 @@ class DayMark(models.Model):
     - chill — осознанный отдых, 0 баллов, идёт в лимит Chill;
     - sick  — больничный, 0 баллов, в лимит Chill НЕ идёт;
     - op1   — отчёт сдан с опозданием 1–3-й раз, 1 балл (2-я итерация);
-    - op0   — 4-е и последующие опоздания, 0 баллов, идёт в Chill (2-я итерация).
+    - op0   — 4-е и последующие опоздания, 0 баллов, идёт в Chill (2-я итерация);
+    - paused — «Пауза»: сезон не начат, цели не поставлены к 5-му. 0 баллов,
+               в лимит Chill НЕ идёт. Снимается, если цели всё-таки появились.
 
     Один день — один статус: повторная запись за ту же дату запрещена БД.
     """
 
     class Status(models.TextChoices):
-        DONE = "done", "✔️ День выполнен"
-        CHILL = "chill", "Chill"
-        SICK = "sick", "Б (больничный)"
-        OP1 = "op1", "ОП_1"
-        OP0 = "op0", "ОП_0"
+        DONE = constants.DAY_DONE, "✔️ День выполнен"
+        CHILL = constants.DAY_CHILL, "Chill"
+        SICK = constants.DAY_SICK, "Б (больничный)"
+        OP1 = constants.DAY_OP1, "ОП_1"
+        OP0 = constants.DAY_OP0, "ОП_0"
+        PAUSED = constants.DAY_PAUSED, "Пауза"
 
     class Source(models.TextChoices):
         """Кто поставил статус. Нужно, чтобы авто-chill не перетирал правки организатора."""

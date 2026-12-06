@@ -56,7 +56,7 @@ def chill_count(participation: ParticipantPeriod) -> int:
     """Сколько chill уже было в сезоне (ОП_0 тоже считается chill)."""
     return DayMark.objects.filter(
         participant_period=participation,
-        status__in=(DayMark.Status.CHILL, DayMark.Status.OP0),
+        status__in=constants.CHILL_STATUSES,
     ).count()
 
 
