@@ -39,6 +39,12 @@ class Command(BaseCommand):
 
         longpoll = VkBotLongPoll(vk, settings.VK_GROUP_ID)
 
+        if settings.FULL_MENU:
+            self.stdout.write(
+                self.style.WARNING("FULL_MENU включён: меню в отладочном режиме, кнопки не скрываются.")
+            )
+            logger.warning("FULL_MENU включён: окно целей игнорируется")
+
         self.stdout.write("Бот запущен. Ctrl+C — остановить.")
         logger.info("LongPoll запущен, группа %s", settings.VK_GROUP_ID)
 

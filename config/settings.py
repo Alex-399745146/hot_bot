@@ -93,6 +93,9 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 VK_GROUP_TOKEN = os.getenv("VK_GROUP_TOKEN", "")
 VK_GROUP_ID = int(os.getenv("VK_GROUP_ID", "0") or 0)
 
+# Отладка: показывать все кнопки меню вне окна целей и разрешать их нажатия.
+FULL_MENU = env_bool("FULL_MENU", False)
+
 # Логи
 LOG_DIR = BASE_DIR / "logs"
 LOG_DIR.mkdir(exist_ok=True)

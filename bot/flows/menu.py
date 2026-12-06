@@ -4,6 +4,7 @@ import logging
 from dataclasses import dataclass
 from datetime import date
 
+from django.conf import settings
 from django.utils import timezone
 
 from bot import texts
@@ -63,6 +64,9 @@ def get_context(participant, today: date | None = None) -> MenuContext:
     ).exists()
 
     goals_open = period.goals_from <= today <= period.goals_to
+    if settings.FULL_MENU:
+        # Отладочный режим: окно целей всегда «открыто».
+        goals_open = True
     upcoming = next_goals_period(today)
 
     return MenuContext(
