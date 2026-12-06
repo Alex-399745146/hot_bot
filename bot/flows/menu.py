@@ -12,7 +12,8 @@ from bot.flows.common import reset_to_menu
 from bot.flows.goals import start_goals
 from bot.flows.report import show_report_menu
 from bot.keyboard import main_menu_keyboard
-from bot.models import ParticipantPeriod, Period
+from bot.models import DayMark, ParticipantPeriod, Period
+from bot.services.clock import reporting_date
 from bot.services.participants import start_participation
 from bot.services.periods import join_period, next_goals_period
 from bot.vk import send_message
@@ -40,6 +41,7 @@ class MenuContext:
     goals_open: bool
     next_goals_from: date | None = None
     next_goals_to: date | None = None
+    today_mark: DayMark | None = None
 
     def next_window(self) -> tuple[date, date]:
         """Ближайшее будущее окно целей; если данных нет — окно текущего сезона."""
@@ -55,7 +57,7 @@ def get_context(participant, today: date | None = None) -> MenuContext:
     if period is None:
         return MenuContext(period=None, has_goals=False, goals_open=False)
 
-    start_participation(participant, period)
+    participation, _ = start_participation(participant, period)
 
     has_goals = ParticipantPeriod.objects.filter(
         participant=participant,
@@ -69,12 +71,18 @@ def get_context(participant, today: date | None = None) -> MenuContext:
         goals_open = True
     upcoming = next_goals_period(today)
 
+    today_mark = DayMark.objects.filter(
+        participant_period=participation,
+        date=reporting_date(),
+    ).first()
+
     return MenuContext(
         period=period,
         has_goals=has_goals,
         goals_open=goals_open,
         next_goals_from=upcoming.goals_from if upcoming else None,
         next_goals_to=upcoming.goals_to if upcoming else None,
+        today_mark=today_mark,
     )
 
 
@@ -86,7 +94,9 @@ def show_menu(vk, participant, prefix: str = "") -> None:
         send_message(vk, participant.vk_id, texts.SEASON_NOT_OPEN)
         return
 
-    if context.has_goals or context.goals_open:
+    if context.today_mark is not None:
+        body = texts.MENU_ALREADY_TODAY.format(status=context.today_mark.get_status_display())
+    elif context.has_goals or context.goals_open:
         body = texts.MENU_TEXT
     else:
         goals_from, goals_to = context.next_window()
