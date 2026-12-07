@@ -1,0 +1,64 @@
+"""Точка входа для хостинга: бот + веб-админка в одном контейнере.
+
+Bothost запускает один процесс, поэтому:
+- waitress поднимает HTTP в отдельном потоке (админка на PORT);
+- в основном потоке работает бот через LongPoll.
+
+Локально можно проверить только веб: `SKIP_BOT=1 python web_main.py`.
+"""
+
+import os
+import threading
+
+import django
+
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
+django.setup()
+
+from django.contrib.auth import get_user_model  # noqa: E402
+from django.core.management import call_command  # noqa: E402
+from waitress import serve  # noqa: E402
+
+from config.wsgi import application  # noqa: E402
+
+
+def ensure_superuser() -> None:
+    """Создать админа из переменных окружения, если его ещё нет."""
+    username = os.getenv("DJANGO_SUPERUSER_USERNAME")
+    password = os.getenv("DJANGO_SUPERUSER_PASSWORD")
+    if not username or not password:
+        return
+
+    User = get_user_model()
+    if User.objects.filter(username=username).exists():
+        return
+
+    User.objects.create_superuser(
+        username=username,
+        email=os.getenv("DJANGO_SUPERUSER_EMAIL", ""),
+        password=password,
+    )
+    print(f"Создан администратор {username}")
+
+
+def start_web() -> None:
+    port = int(os.getenv("PORT", "8000"))
+    threading.Thread(
+        target=serve,
+        args=(application,),
+        kwargs={"host": "0.0.0.0", "port": port, "threads": 4},
+        daemon=True,
+    ).start()
+    print(f"Веб-админка на порту {port}")
+
+
+if __name__ == "__main__":
+    call_command("migrate", interactive=False, verbosity=0)
+    ensure_superuser()
+    start_web()
+
+    if os.getenv("SKIP_BOT") != "1":
+        call_command("run_bot")
+    else:
+        # Для локальной проверки веба: держим процесс живым.
+        threading.Event().wait()
