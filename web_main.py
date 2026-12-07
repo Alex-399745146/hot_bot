@@ -1,8 +1,10 @@
-"""Точка входа для хостинга: бот + веб-админка в одном контейнере.
+"""Точка входа для VPS: бот + веб-админка в одном процессе.
 
-Bothost запускает один процесс, поэтому:
-- waitress поднимает HTTP в отдельном потоке (админка на PORT);
-- в основном потоке работает бот через LongPoll.
+waitress поднимает HTTP в отдельном потоке (админка на PORT),
+в основном потоке работает бот через LongPoll.
+
+На Bothost веб-часть невозможна: платформа сама занимает PORT своим
+сервером-заглушкой. Там используйте bot_main.py.
 
 Локально можно проверить только веб: `SKIP_BOT=1 python web_main.py`.
 """
@@ -39,18 +41,21 @@ def ensure_superuser() -> None:
     print(f"Создан администратор {username}")
 
 
+def _run_web(application, port: int) -> None:
+    try:
+        serve(application, host="0.0.0.0", port=port, threads=4)
+    except OSError as exc:
+        # На Bothost порт уже занят сервером платформы — это нормально.
+        print(f"Веб-сервер не запущен: порт {port} занят ({exc})")
+
+
 def start_web() -> None:
     # Импорт внутри функции: WhiteNoise сканирует STATIC_ROOT при создании
     # WSGI-приложения, поэтому collectstatic должен пройти раньше.
     from config.wsgi import application
 
     port = int(os.getenv("PORT", "3000"))
-    threading.Thread(
-        target=serve,
-        args=(application,),
-        kwargs={"host": "0.0.0.0", "port": port, "threads": 4},
-        daemon=True,
-    ).start()
+    threading.Thread(target=_run_web, args=(application, port), daemon=True).start()
     print(f"Веб-админка на порту {port}")
 
 
