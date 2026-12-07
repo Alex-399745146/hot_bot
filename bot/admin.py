@@ -8,6 +8,7 @@ from bot.models import (
     ParticipantPeriod,
     Period,
 )
+from bot.services.scoring import score_participation
 
 
 class AttachmentInline(admin.TabularInline):
@@ -59,12 +60,29 @@ class BannedUserAdmin(admin.ModelAdmin):
 
 @admin.register(ParticipantPeriod)
 class ParticipantPeriodAdmin(admin.ModelAdmin):
-    list_display = ("participant_name", "period", "status", "has_goals", "goal_habit", "goal_quit")
+    list_display = (
+        "participant_name",
+        "period",
+        "status",
+        "has_goals",
+        "points",
+        "chill_days",
+        "final_status",
+    )
     list_display_links = ("participant_name",)
     list_filter = ("status", ("period", admin.RelatedOnlyFieldListFilter))
     search_fields = ("participant__full_name", "participant__vk_id", "goal_habit", "goal_quit")
     autocomplete_fields = ("participant", "period")
     readonly_fields = ("created_at",)
+
+    def get_queryset(self, request):
+        # Отметки тянем одним запросом: скоринг считается на prefetch-кэше.
+        return (
+            super()
+            .get_queryset(request)
+            .select_related("participant", "period")
+            .prefetch_related("day_marks")
+        )
 
     @admin.display(description="Участник")
     def participant_name(self, obj):
@@ -73,6 +91,18 @@ class ParticipantPeriodAdmin(admin.ModelAdmin):
     @admin.display(boolean=True, description="Цели есть")
     def has_goals(self, obj):
         return obj.has_goals
+
+    @admin.display(description="Баллы")
+    def points(self, obj):
+        return score_participation(obj).points
+
+    @admin.display(description="Chill")
+    def chill_days(self, obj):
+        return score_participation(obj).chill
+
+    @admin.display(description="Статус")
+    def final_status(self, obj):
+        return score_participation(obj).status
 
 
 @admin.register(DayMark)
