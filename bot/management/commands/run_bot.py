@@ -14,7 +14,7 @@ from bot.vk import build_vk
 
 logger = logging.getLogger("bot")
 
-RECONNECT_DELAY_SECONDS = 5
+RECONNECT_DELAY_SECONDS = 3
 
 # Как часто проверять закрытие дней, пока бот работает.
 CLOSE_INTERVAL_SECONDS = 3600
@@ -59,6 +59,12 @@ class Command(BaseCommand):
             except Exception:
                 logger.exception("LongPoll упал, переподключение через %s сек.", RECONNECT_DELAY_SECONDS)
                 time.sleep(RECONNECT_DELAY_SECONDS)
+                try:
+                    # Принудительно берём новый сервер и ключ: старый мог протухнуть.
+                    longpoll.update_longpoll_server()
+                    logger.info("LongPoll переподключён")
+                except Exception:
+                    logger.exception("Не удалось обновить LongPoll-сервер")
 
     def _handle_event(self, vk, event) -> None:
         self._close_days()
