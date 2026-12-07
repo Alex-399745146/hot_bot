@@ -19,8 +19,6 @@ from django.contrib.auth import get_user_model  # noqa: E402
 from django.core.management import call_command  # noqa: E402
 from waitress import serve  # noqa: E402
 
-from config.wsgi import application  # noqa: E402
-
 
 def ensure_superuser() -> None:
     """Создать админа из переменных окружения, если его ещё нет."""
@@ -42,6 +40,10 @@ def ensure_superuser() -> None:
 
 
 def start_web() -> None:
+    # Импорт внутри функции: WhiteNoise сканирует STATIC_ROOT при создании
+    # WSGI-приложения, поэтому collectstatic должен пройти раньше.
+    from config.wsgi import application
+
     port = int(os.getenv("PORT", "8000"))
     threading.Thread(
         target=serve,
