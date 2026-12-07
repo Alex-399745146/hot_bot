@@ -5,7 +5,10 @@
 """
 
 from django.contrib import admin
+from django.db.models import Count, Min, Q
 from django.utils.html import format_html, format_html_join
+
+from bot import constants
 
 from bot.models import (
     Attachment,
@@ -13,6 +16,7 @@ from bot.models import (
     DayMark,
     Participant,
     ParticipantPeriod,
+    PausedParticipant,
     Period,
 )
 from bot.services.scoring import score_participation
@@ -133,6 +137,39 @@ class ParticipantPeriodAdmin(admin.ModelAdmin):
     @admin.display(description="Статус")
     def final_status(self, obj):
         return score_participation(obj).status
+
+
+@admin.register(PausedParticipant)
+class PausedParticipantAdmin(ParticipantPeriodAdmin):
+    """Только те, кто сейчас на паузе."""
+
+    list_display = ("participant_name", "period", "pause_since", "pause_days", "final_status")
+    list_filter = (("period", admin.RelatedOnlyFieldListFilter),)
+    inlines = ()
+    ordering = ("-period__year", "-period__month", "participant__last_name")
+
+    def get_queryset(self, request):
+        paused_days = Q(day_marks__status=constants.DAY_PAUSED)
+        return (
+            super()
+            .get_queryset(request)
+            .annotate(
+                pause_days=Count("day_marks", filter=paused_days),
+                pause_since=Min("day_marks__date", filter=paused_days),
+            )
+            .filter(Q(status=ParticipantPeriod.Status.PAUSED) | Q(pause_days__gt=0))
+        )
+
+    @admin.display(description="На паузе с", ordering="pause_since")
+    def pause_since(self, obj):
+        return obj.pause_since or "—"
+
+    @admin.display(description="Дней паузы", ordering="pause_days")
+    def pause_days(self, obj):
+        return obj.pause_days
+
+    def has_add_permission(self, request):
+        return False
 
 
 # ---------------------------------------------------------------------------
