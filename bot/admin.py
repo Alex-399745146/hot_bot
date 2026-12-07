@@ -90,8 +90,8 @@ class DayMarkInline(admin.TabularInline):
 class ParticipantPeriodAdmin(admin.ModelAdmin):
     list_display = (
         "participant_name",
-        "period",
         "status",
+        "period",
         "has_goals",
         "points",
         "chill_days",
@@ -130,7 +130,7 @@ class ParticipantPeriodAdmin(admin.ModelAdmin):
     def chill_days(self, obj):
         return score_participation(obj).chill
 
-    @admin.display(description="Статус")
+    @admin.display(description="Итоговый статус")
     def final_status(self, obj):
         return score_participation(obj).status
 
