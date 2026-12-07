@@ -7,8 +7,11 @@ from django.contrib.admin.views.decorators import staff_member_required
 from django.urls import path
 from django.views.static import serve
 
+from bot.views import health
+
 urlpatterns = [
     path("admin/", admin.site.urls),
+    path("health/", health),
 ]
 
 if settings.DEBUG:
