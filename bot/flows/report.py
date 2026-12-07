@@ -8,13 +8,15 @@ import logging
 from dataclasses import dataclass
 from datetime import date
 
+import requests
+from django.core.files.base import ContentFile
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from bot import constants, texts
 from bot.flows.common import set_state
-from bot.keyboard import chill_keyboard, report_keyboard, sick_keyboard
-from bot.models import DayMark, ParticipantPeriod, Period
+from bot.keyboard import back_keyboard, chill_keyboard, report_keyboard, sick_keyboard
+from bot.models import Attachment, DayMark, ParticipantPeriod, Period
 from bot.services.clock import reporting_date
 from bot.services.periods import current_period
 from bot.states import DialogState
@@ -75,8 +77,7 @@ def handle_report_menu(vk, participant, text: str) -> None:
         return
 
     if text == texts.BTN_DAY_DONE:
-        # Медиа и сохранение «Дня выполнен» — шаг 10, реализует второй разработчик.
-        send_message(vk, participant.vk_id, texts.COMING_SOON.format(title=text))
+        show_done_prompt(vk, participant)
         return
 
     if text == texts.BTN_DAY_CHILL:
@@ -84,6 +85,153 @@ def handle_report_menu(vk, participant, text: str) -> None:
         return
 
     show_sick_confirm(vk, participant)
+
+
+def show_done_prompt(vk, participant) -> None:
+    """Экран «День выполнен»: ждём сообщение с 1–3 фото/видео."""
+    context = _guard(vk, participant)
+    if context is None:
+        return
+
+    set_state(participant, DialogState.REPORT_DONE)
+    send_message(
+        vk,
+        participant.vk_id,
+        texts.REPORT_DONE_PROMPT.format(
+            max_files=constants.MAX_ATTACHMENTS,
+            max_mb=constants.MAX_PHOTO_BYTES // (1024 * 1024),
+            max_seconds=constants.MAX_VIDEO_SECONDS,
+        ),
+        keyboard=back_keyboard(),
+    )
+
+
+def handle_done_report(vk, participant, message: dict) -> None:
+    """Принять отчёт: 1–3 вложения (фото скачиваем, видео — ссылкой)."""
+    context = _guard(vk, participant)
+    if context is None:
+        return
+
+    attachments = message.get("attachments") or []
+    photos = [item for item in attachments if item.get("type") == "photo"]
+    videos = [item for item in attachments if item.get("type") == "video"]
+
+    if len(photos) + len(videos) != len(attachments):
+        send_message(vk, participant.vk_id, texts.REPORT_BAD_TYPE, keyboard=back_keyboard())
+        return
+
+    total = len(photos) + len(videos)
+    if total == 0:
+        send_message(vk, participant.vk_id, texts.REPORT_NEED_FILE, keyboard=back_keyboard())
+        return
+
+    if total > constants.MAX_ATTACHMENTS:
+        send_message(
+            vk,
+            participant.vk_id,
+            texts.REPORT_TOO_MANY.format(max_files=constants.MAX_ATTACHMENTS),
+            keyboard=back_keyboard(),
+        )
+        return
+
+    # Сначала качаем фото в память: если что-то не так, отметку не создаём.
+    files = []
+    for item in photos:
+        content = _download_photo(vk, participant, item.get("photo") or {})
+        if content is None:
+            return
+        files.append(("photo", item, content))
+    for item in videos:
+        files.append(("video", item, None))
+
+    comment = (message.get("text") or "").strip()
+    mark = _save_done(context, comment, files)
+    if mark is None:
+        send_message(
+            vk,
+            participant.vk_id,
+            texts.REPORT_ALREADY.format(
+                date=f"{context.day:%d.%m.%Y}",
+                status="уже отмечено",
+            ),
+            keyboard=report_keyboard(),
+        )
+        return
+
+    logger.info(
+        "День выполнен: vk_id=%s date=%s files=%s",
+        participant.vk_id,
+        context.day,
+        len(files),
+    )
+    _finish(vk, participant, texts.REPORT_DONE_SAVED)
+
+
+def _save_done(context: ReportContext, comment: str, files) -> DayMark | None:
+    """Сохранить отметку и вложения одной транзакцией."""
+    try:
+        with transaction.atomic():
+            mark = DayMark.objects.create(
+                participant_period=context.participation,
+                date=context.day,
+                status=DayMark.Status.DONE,
+                comment=comment,
+                marked_at=timezone.now(),
+                source=DayMark.Source.BOT,
+            )
+            for order, (kind, raw, content) in enumerate(files):
+                attachment = Attachment(
+                    day_mark=mark,
+                    kind=Attachment.Kind.PHOTO if kind == "photo" else Attachment.Kind.VIDEO,
+                    vk_attachment=_vk_string(kind, raw.get(kind) or {}),
+                    order=order,
+                )
+                if content is not None:
+                    attachment.file.save(f"{kind}.jpg", ContentFile(content), save=False)
+                attachment.save()
+            return mark
+    except IntegrityError:
+        return None
+
+
+def _vk_string(kind: str, obj: dict) -> str:
+    base = f"{kind}{obj.get('owner_id')}_{obj.get('id')}"
+    access_key = obj.get("access_key")
+    return f"{base}_{access_key}" if access_key else base
+
+
+def _download_photo(vk, participant, photo: dict) -> bytes | None:
+    url = _best_photo_url(photo)
+    if not url:
+        send_message(vk, participant.vk_id, texts.REPORT_PHOTO_ERROR, keyboard=back_keyboard())
+        return None
+
+    try:
+        response = requests.get(url, timeout=20)
+        response.raise_for_status()
+    except requests.RequestException:
+        logger.exception("Не удалось скачать фото: vk_id=%s", participant.vk_id)
+        send_message(vk, participant.vk_id, texts.REPORT_PHOTO_ERROR, keyboard=back_keyboard())
+        return None
+
+    if len(response.content) > constants.MAX_PHOTO_BYTES:
+        send_message(
+            vk,
+            participant.vk_id,
+            texts.REPORT_PHOTO_TOO_BIG.format(max_mb=constants.MAX_PHOTO_BYTES // (1024 * 1024)),
+            keyboard=back_keyboard(),
+        )
+        return None
+
+    return response.content
+
+
+def _best_photo_url(photo: dict) -> str:
+    sizes = photo.get("sizes") or []
+    if not sizes:
+        return ""
+    best = max(sizes, key=lambda size: size.get("width", 0))
+    return best.get("url", "")
 
 
 def show_chill_confirm(vk, participant) -> None:

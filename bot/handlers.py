@@ -14,6 +14,7 @@ from bot.flows.info import handle_info, show_instruction
 from bot.flows.menu import MENU_BUTTONS, handle_menu, show_menu
 from bot.flows.report import (
     handle_chill_confirm,
+    handle_done_report,
     handle_report_menu,
     handle_sick_confirm,
     show_report_menu,
@@ -28,6 +29,11 @@ HELP_TEXTS = {"/help", "помощь"}
 
 # Какое состояние → какой обработчик. Пока экран один; дальше добавятся
 # GOAL_HABIT, REPORT_MENU и остальные.
+MESSAGE_HANDLERS = {
+    # Этим состояниям нужен весь объект сообщения (вложения), а не только текст.
+    DialogState.REPORT_DONE: handle_done_report,
+}
+
 BACK_TARGETS = {
     DialogState.REPORT_CHILL: show_report_menu,
     DialogState.REPORT_SICK: show_report_menu,
@@ -99,6 +105,10 @@ def handle_message(vk, participant, message: dict) -> None:
     # Без согласия дальше не пускаем.
     if not participant.is_consented:
         handle_consent(vk, participant, text)
+        return
+
+    if participant.dialog_state in MESSAGE_HANDLERS:
+        MESSAGE_HANDLERS[participant.dialog_state](vk, participant, message)
         return
 
     # Кнопка меню, нажатая на вложенном экране, возвращает в меню.
