@@ -95,7 +95,8 @@ MEDIA_ROOT = DATA_DIR / "media"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # VK
-VK_GROUP_TOKEN = os.getenv("VK_GROUP_TOKEN", "")
+# Хостинги (Bothost) кладут токен в BOT_TOKEN, локально — в VK_GROUP_TOKEN.
+VK_GROUP_TOKEN = os.getenv("VK_GROUP_TOKEN") or os.getenv("BOT_TOKEN", "")
 VK_GROUP_ID = int(os.getenv("VK_GROUP_ID", "0") or 0)
 
 # Отладка: показывать все кнопки меню вне окна целей и разрешать их нажатия.
