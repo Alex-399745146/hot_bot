@@ -14,8 +14,8 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from bot import constants, texts
-from bot.flows.common import set_state
-from bot.keyboard import back_keyboard, chill_keyboard, report_keyboard, sick_keyboard
+from bot.flows.common import set_state, update_payload
+from bot.keyboard import back_keyboard, chill_keyboard, done_keyboard, report_keyboard, sick_keyboard
 from bot.models import Attachment, DayMark, ParticipantPeriod, Period
 from bot.services.clock import reporting_date
 from bot.services.periods import current_period
@@ -88,11 +88,12 @@ def handle_report_menu(vk, participant, text: str) -> None:
 
 
 def show_done_prompt(vk, participant) -> None:
-    """Экран «День выполнен»: ждём сообщение с 1–3 фото/видео."""
+    """Экран «День выполнен»: собираем файлы до нажатия «Отправить»."""
     context = _guard(vk, participant)
     if context is None:
         return
 
+    update_payload(participant, done_files=[], done_comment="")
     set_state(participant, DialogState.REPORT_DONE)
     send_message(
         vk,
@@ -102,50 +103,82 @@ def show_done_prompt(vk, participant) -> None:
             max_mb=constants.MAX_PHOTO_BYTES // (1024 * 1024),
             max_seconds=constants.MAX_VIDEO_SECONDS,
         ),
-        keyboard=back_keyboard(),
+        keyboard=done_keyboard(),
     )
 
 
 def handle_done_report(vk, participant, message: dict) -> None:
-    """Принять отчёт: 1–3 вложения (фото скачиваем, видео — ссылкой)."""
+    """Собрать 1–3 вложения из одного или нескольких сообщений, потом сохранить."""
     context = _guard(vk, participant)
     if context is None:
         return
 
+    text = (message.get("text") or "").strip()
+
+    if text == texts.BTN_SEND:
+        _submit_done(vk, participant, context)
+        return
+
     attachments = message.get("attachments") or []
+
+    if not attachments:
+        if text:
+            update_payload(participant, done_comment=text)
+            send_message(vk, participant.vk_id, texts.REPORT_COMMENT_SAVED, keyboard=done_keyboard())
+        else:
+            send_message(vk, participant.vk_id, texts.REPORT_DONE_EMPTY, keyboard=done_keyboard())
+        return
+
     photos = [item for item in attachments if item.get("type") == "photo"]
     videos = [item for item in attachments if item.get("type") == "video"]
 
     if len(photos) + len(videos) != len(attachments):
-        send_message(vk, participant.vk_id, texts.REPORT_BAD_TYPE, keyboard=back_keyboard())
+        send_message(vk, participant.vk_id, texts.REPORT_BAD_TYPE, keyboard=done_keyboard())
         return
 
-    total = len(photos) + len(videos)
-    if total == 0:
-        send_message(vk, participant.vk_id, texts.REPORT_NEED_FILE, keyboard=back_keyboard())
-        return
-
-    if total > constants.MAX_ATTACHMENTS:
+    draft = list((participant.dialog_payload or {}).get("done_files") or [])
+    if len(draft) + len(attachments) > constants.MAX_ATTACHMENTS:
         send_message(
             vk,
             participant.vk_id,
             texts.REPORT_TOO_MANY.format(max_files=constants.MAX_ATTACHMENTS),
-            keyboard=back_keyboard(),
+            keyboard=done_keyboard(),
         )
         return
 
-    # Сначала качаем фото в память: если что-то не так, отметку не создаём.
-    files = []
-    for item in photos:
-        content = _download_photo(vk, participant, item.get("photo") or {})
-        if content is None:
-            return
-        files.append(("photo", item, content))
-    for item in videos:
-        files.append(("video", item, None))
+    draft.extend(attachments)
+    payload = update_payload(participant, done_files=draft)
+    if text:
+        update_payload(participant, done_comment=text)
 
-    comment = (message.get("text") or "").strip()
-    mark = _save_done(context, comment, files)
+    send_message(
+        vk,
+        participant.vk_id,
+        texts.REPORT_DONE_ADDED.format(count=len(draft), max_files=constants.MAX_ATTACHMENTS),
+        keyboard=done_keyboard(),
+    )
+    logger.debug("Черновик отчёта: vk_id=%s файлов=%s", participant.vk_id, len(draft))
+
+
+def _submit_done(vk, participant, context: ReportContext) -> None:
+    payload = participant.dialog_payload or {}
+    draft = payload.get("done_files") or []
+
+    if not draft:
+        send_message(vk, participant.vk_id, texts.REPORT_DONE_EMPTY, keyboard=done_keyboard())
+        return
+
+    files = []
+    for item in draft:
+        if item.get("type") == "photo":
+            content = _download_photo(vk, participant, item.get("photo") or {})
+            if content is None:
+                return
+            files.append(("photo", item, content))
+        else:
+            files.append(("video", item, None))
+
+    mark = _save_done(context, payload.get("done_comment", ""), files)
     if mark is None:
         send_message(
             vk,

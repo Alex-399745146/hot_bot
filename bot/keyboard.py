@@ -28,6 +28,15 @@ def back_keyboard() -> VkKeyboard:
     return keyboard
 
 
+def done_keyboard() -> VkKeyboard:
+    """Экран «День выполнен»: отправить + навигация."""
+    keyboard = VkKeyboard(one_time=False, inline=False)
+    keyboard.add_button(texts.BTN_SEND, color=VkKeyboardColor.POSITIVE)
+    keyboard.add_line()
+    _back_row(keyboard)
+    return keyboard
+
+
 def report_keyboard() -> VkKeyboard:
     """Экран «Отметиться»: статус дня + навигация."""
     keyboard = VkKeyboard(one_time=False, inline=False)

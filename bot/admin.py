@@ -5,7 +5,7 @@
 """
 
 from django.contrib import admin
-from django.utils.html import format_html
+from django.utils.html import format_html, format_html_join
 
 from bot.models import (
     Attachment,
@@ -186,7 +186,7 @@ class AttachmentInline(admin.TabularInline):
 
 @admin.register(DayMark)
 class DayMarkAdmin(admin.ModelAdmin):
-    list_display = ("participant_name", "period_label", "date", "status", "source", "marked_at")
+    list_display = ("participant_name", "period_label", "date", "status", "photos", "source", "marked_at")
     list_display_links = ("date",)
     list_editable = ("status",)
     list_filter = ("status", "source", ("participant_period__period", admin.RelatedOnlyFieldListFilter))
@@ -194,12 +194,38 @@ class DayMarkAdmin(admin.ModelAdmin):
     date_hierarchy = "date"
     autocomplete_fields = ("participant_period",)
     list_select_related = ("participant_period__participant", "participant_period__period")
+    readonly_fields = ("gallery",)
     save_on_top = True
     inlines = (AttachmentInline,)
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).prefetch_related("attachments")
 
     @admin.display(description="Участник")
     def participant_name(self, obj):
         return obj.participant_period.participant
+
+    @admin.display(description="Фото")
+    def photos(self, obj):
+        files = [item for item in obj.attachments.all() if item.file]
+        if not files:
+            return "—"
+        return format_html_join(
+            " ",
+            '<a href="{0}" target="_blank"><img src="{0}" style="height:56px;border-radius:4px"></a>',
+            ((item.file.url,) for item in files),
+        )
+
+    @admin.display(description="Все фото дня")
+    def gallery(self, obj):
+        files = [item for item in obj.attachments.all() if item.file]
+        if not files:
+            return "—"
+        return format_html_join(
+            " ",
+            '<a href="{0}" target="_blank"><img src="{0}" style="max-height:160px;border-radius:6px"></a>',
+            ((item.file.url,) for item in files),
+        )
 
     @admin.display(description="Период")
     def period_label(self, obj):
