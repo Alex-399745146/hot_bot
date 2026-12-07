@@ -3,3 +3,5 @@ python-dotenv==1.2.4
 vk_api==11.10.1
 waitress==3.0.2
 whitenoise==6.12.0
+uvicorn==0.56.0
+a2wsgi==1.10.11

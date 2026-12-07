@@ -1,12 +1,14 @@
-"""Точка входа для VPS: бот + веб-админка в одном процессе.
+"""Точка входа для хостинга: бот + веб-админка в одном процессе.
 
-waitress поднимает HTTP в отдельном потоке (админка на PORT),
-в основном потоке работает бот через LongPoll.
+Uvicorn поднимает HTTP (Django через a2wsgi) на PORT, бот работает
+в фоновом потоке через LongPoll.
 
-На Bothost веб-часть невозможна: платформа сама занимает PORT своим
-сервером-заглушкой. Там используйте bot_main.py.
+Почему uvicorn, а не waitress: Bothost считает приложение веб-сервисом
+только если видит знакомый HTTP-сервер (uvicorn/fastapi/aiohttp/flask).
+Иначе он добавляет свою обёртку на PORT и запускает бота подпроцессом —
+и наша админка остаётся за бортом.
 
-Локально можно проверить только веб: `SKIP_BOT=1 python web_main.py`.
+Локальная проверка только веба: `SKIP_BOT=1 python web_main.py`.
 """
 
 import os
@@ -17,9 +19,10 @@ import django
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
 django.setup()
 
+import uvicorn  # noqa: E402
+from a2wsgi import WSGIMiddleware  # noqa: E402
 from django.contrib.auth import get_user_model  # noqa: E402
 from django.core.management import call_command  # noqa: E402
-from waitress import serve  # noqa: E402
 
 
 def ensure_superuser() -> None:
@@ -41,33 +44,32 @@ def ensure_superuser() -> None:
     print(f"Создан администратор {username}")
 
 
-def _run_web(application, port: int) -> None:
+def run_bot() -> None:
     try:
-        serve(application, host="0.0.0.0", port=port, threads=4)
-    except OSError as exc:
-        # На Bothost порт уже занят сервером платформы — это нормально.
-        print(f"Веб-сервер не запущен: порт {port} занят ({exc})")
+        call_command("run_bot")
+    except Exception:
+        import traceback
+
+        traceback.print_exc()
 
 
-def start_web() -> None:
-    # Импорт внутри функции: WhiteNoise сканирует STATIC_ROOT при создании
-    # WSGI-приложения, поэтому collectstatic должен пройти раньше.
+def main() -> None:
+    call_command("migrate", interactive=False, verbosity=0)
+    # Статики в репозитории нет: собираем при старте.
+    call_command("collectstatic", interactive=False, verbosity=0)
+    ensure_superuser()
+
+    if os.getenv("SKIP_BOT") != "1":
+        threading.Thread(target=run_bot, daemon=True).start()
+
+    # Импорт после collectstatic: WhiteNoise сканирует STATIC_ROOT при создании
+    # WSGI-приложения.
     from config.wsgi import application
 
     port = int(os.getenv("PORT", "3000"))
-    threading.Thread(target=_run_web, args=(application, port), daemon=True).start()
     print(f"Веб-админка на порту {port}")
+    uvicorn.run(WSGIMiddleware(application), host="0.0.0.0", port=port, log_level="info")
 
 
 if __name__ == "__main__":
-    call_command("migrate", interactive=False, verbosity=0)
-    # На хостинге статики в репозитории нет: собираем при старте.
-    call_command("collectstatic", interactive=False, verbosity=0)
-    ensure_superuser()
-    start_web()
-
-    if os.getenv("SKIP_BOT") != "1":
-        call_command("run_bot")
-    else:
-        # Для локальной проверки веба: держим процесс живым.
-        threading.Event().wait()
+    main()
