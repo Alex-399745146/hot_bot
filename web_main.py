@@ -54,6 +54,8 @@ def start_web() -> None:
 
 if __name__ == "__main__":
     call_command("migrate", interactive=False, verbosity=0)
+    # На хостинге статики в репозитории нет: собираем при старте.
+    call_command("collectstatic", interactive=False, verbosity=0)
     ensure_superuser()
     start_web()
 
