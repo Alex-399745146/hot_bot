@@ -10,6 +10,7 @@ from django.utils import timezone
 from bot import texts
 from bot.flows.common import reset_to_menu
 from bot.flows.goals import start_goals
+from bot.flows.info import show_instruction
 from bot.flows.report import show_report_menu
 from bot.keyboard import main_menu_keyboard
 from bot.models import DayMark, ParticipantPeriod, Period
@@ -148,7 +149,11 @@ def handle_menu(vk, participant, text: str) -> None:
             send_message(vk, participant.vk_id, texts.SEASON_NOT_OPEN)
         return
 
-    if text in {texts.BTN_ACTIVITY, texts.BTN_PAUSE, texts.BTN_CALENDAR, texts.BTN_INFO}:
+    if text == texts.BTN_INFO:
+        show_instruction(vk, participant)
+        return
+
+    if text in {texts.BTN_ACTIVITY, texts.BTN_PAUSE, texts.BTN_CALENDAR}:
         send_message(vk, participant.vk_id, texts.COMING_SOON.format(title=text))
         return
 

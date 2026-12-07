@@ -10,6 +10,7 @@ from bot import texts
 from bot.flows.consent import handle_consent, show_consent
 from bot.flows.common import reset_to_menu
 from bot.flows.goals import handle_goal_habit, handle_goal_quit
+from bot.flows.info import handle_info, show_instruction
 from bot.flows.menu import MENU_BUTTONS, handle_menu, show_menu
 from bot.flows.report import (
     handle_chill_confirm,
@@ -39,6 +40,7 @@ HANDLERS = {
     DialogState.REPORT_MENU: handle_report_menu,
     DialogState.REPORT_CHILL: handle_chill_confirm,
     DialogState.REPORT_SICK: handle_sick_confirm,
+    DialogState.INFO: handle_info,
 }
 
 
@@ -88,7 +90,10 @@ def handle_message(vk, participant, message: dict) -> None:
         return
 
     if text.lower() in HELP_TEXTS:
-        send_message(vk, participant.vk_id, texts.COMING_SOON.format(title=texts.BTN_INFO))
+        if participant.is_consented:
+            show_instruction(vk, participant)
+        else:
+            show_consent(vk, participant)
         return
 
     # Без согласия дальше не пускаем.
