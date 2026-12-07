@@ -30,6 +30,16 @@ SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "dev-insecure-change-me")
 DEBUG = env_bool("DJANGO_DEBUG", True)
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 
+# За обратным прокси (Bothost) Django должен знать, что снаружи HTTPS.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+DOMAIN = os.getenv("DOMAIN", "")
+CSRF_TRUSTED_ORIGINS = env_list(
+    "CSRF_TRUSTED_ORIGINS",
+    f"https://{DOMAIN}" if DOMAIN else "",
+)
+if DOMAIN and f"https://{DOMAIN}" not in CSRF_TRUSTED_ORIGINS:
+    CSRF_TRUSTED_ORIGINS.append(f"https://{DOMAIN}")
+
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
