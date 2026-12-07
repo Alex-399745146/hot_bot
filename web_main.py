@@ -44,7 +44,7 @@ def start_web() -> None:
     # WSGI-приложения, поэтому collectstatic должен пройти раньше.
     from config.wsgi import application
 
-    port = int(os.getenv("PORT", "8000"))
+    port = int(os.getenv("PORT", "3000"))
     threading.Thread(
         target=serve,
         args=(application,),
