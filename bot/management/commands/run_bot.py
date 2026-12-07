@@ -5,12 +5,14 @@ from django.conf import settings
 from django.core.management.base import BaseCommand
 from vk_api.bot_longpoll import VkBotEventType, VkBotLongPoll
 
+from bot import texts
 from bot.handlers import handle_message
-from bot.models import BannedUser
+from bot.models import BannedUser, Participant
 from bot.services.closing import close_days
 from bot.services.participants import touch_participant
 from bot.services.periods import ensure_periods
-from bot.vk import build_vk
+from bot.states import DialogState
+from bot.vk import build_vk, send_message
 
 logger = logging.getLogger("bot")
 
@@ -97,6 +99,18 @@ class Command(BaseCommand):
             handle_message(vk, participant, message)
         except Exception:
             logger.exception("Ошибка обработки сообщения от %s", from_id)
+            self._recover(vk, from_id)
+
+    def _recover(self, vk, vk_id: int) -> None:
+        """Сбросить сломанный сценарий и сказать человеку, что делать."""
+        try:
+            Participant.objects.filter(vk_id=vk_id).update(
+                dialog_state=DialogState.IDLE,
+                dialog_payload={},
+            )
+        except Exception:
+            logger.exception("Не удалось сбросить состояние vk_id=%s", vk_id)
+        send_message(vk, vk_id, texts.ERROR_FALLBACK)
 
     def _close_days(self) -> None:
         """Закрыть прошедшие дни, но не чаще раза в час."""

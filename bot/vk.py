@@ -21,8 +21,12 @@ def build_vk() -> vk_api.VkApi:
     return vk_api.VkApi(token=settings.VK_GROUP_TOKEN, api_version=API_VERSION)
 
 
-def send_message(vk, user_id: int, text: str, keyboard=None) -> None:
-    """Отправить сообщение пользователю. keyboard — vk_api.keyboard.Keyboard или готовая строка."""
+def send_message(vk, user_id: int, text: str, keyboard=None) -> bool:
+    """Отправить сообщение.
+
+    Ошибка VK (flood control, пользователь запретил сообщения) не должна
+    ронять сценарий: логируем и возвращаем False.
+    """
     payload = {
         "user_id": user_id,
         "random_id": random.randint(1, 2**31 - 1),
@@ -32,4 +36,13 @@ def send_message(vk, user_id: int, text: str, keyboard=None) -> None:
     if keyboard is not None:
         payload["keyboard"] = keyboard.get_keyboard() if hasattr(keyboard, "get_keyboard") else keyboard
 
-    vk.method("messages.send", payload)
+    try:
+        vk.method("messages.send", payload)
+    except vk_api.exceptions.ApiError as exc:
+        logger.warning("VK не отправил сообщение vk_id=%s: %s", user_id, exc)
+        return False
+    except Exception:
+        logger.exception("Ошибка отправки сообщения vk_id=%s", user_id)
+        return False
+
+    return True
