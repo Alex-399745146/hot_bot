@@ -1,4 +1,11 @@
+"""Админка: рабочее место организатора.
+
+Задача — чтобы всё делалось мышкой: найти участника, посмотреть дни,
+поправить статус, открыть фото, забанить.
+"""
+
 from django.contrib import admin
+from django.utils.html import format_html
 
 from bot.models import (
     Attachment,
@@ -11,11 +18,9 @@ from bot.models import (
 from bot.services.scoring import score_participation
 
 
-class AttachmentInline(admin.TabularInline):
-    model = Attachment
-    extra = 0
-    fields = ("kind", "vk_attachment", "file", "order")
-    ordering = ("order", "id")
+# ---------------------------------------------------------------------------
+# Периоды
+# ---------------------------------------------------------------------------
 
 
 @admin.register(Period)
@@ -31,6 +36,21 @@ class PeriodAdmin(admin.ModelAdmin):
         return str(obj)
 
 
+# ---------------------------------------------------------------------------
+# Участники
+# ---------------------------------------------------------------------------
+
+
+class ParticipantPeriodInline(admin.TabularInline):
+    """Сезоны участника прямо в его карточке."""
+
+    model = ParticipantPeriod
+    extra = 0
+    fields = ("period", "status", "goal_habit", "goal_quit", "goals_set_at")
+    autocomplete_fields = ("period",)
+    show_change_link = True
+
+
 @admin.register(Participant)
 class ParticipantAdmin(admin.ModelAdmin):
     list_display = ("vk_id", "full_name", "sex", "dialog_state", "consented_at", "last_seen_at")
@@ -39,6 +59,7 @@ class ParticipantAdmin(admin.ModelAdmin):
     list_filter = ("sex", "dialog_state")
     readonly_fields = ("vk_id", "created_at", "updated_at", "photo_id", "photo_url")
     ordering = ("last_name", "first_name")
+    inlines = (ParticipantPeriodInline,)
     actions = ("ban_participants",)
 
     @admin.action(description="Забанить выбранных (бот будет молча игнорировать)")
@@ -50,12 +71,19 @@ class ParticipantAdmin(admin.ModelAdmin):
         self.message_user(request, f"Забанено новых: {created} из {queryset.count()}")
 
 
-@admin.register(BannedUser)
-class BannedUserAdmin(admin.ModelAdmin):
-    list_display = ("vk_id", "reason", "created_at")
-    list_display_links = ("vk_id",)
-    search_fields = ("vk_id", "reason")
-    ordering = ("-created_at",)
+# ---------------------------------------------------------------------------
+# Участие в сезоне
+# ---------------------------------------------------------------------------
+
+
+class DayMarkInline(admin.TabularInline):
+    """Дни участника: просмотр и правка статуса."""
+
+    model = DayMark
+    extra = 0
+    fields = ("date", "status", "source", "comment")
+    ordering = ("date",)
+    show_change_link = True
 
 
 @admin.register(ParticipantPeriod)
@@ -74,6 +102,8 @@ class ParticipantPeriodAdmin(admin.ModelAdmin):
     search_fields = ("participant__full_name", "participant__vk_id", "goal_habit", "goal_quit")
     autocomplete_fields = ("participant", "period")
     readonly_fields = ("created_at",)
+    save_on_top = True
+    inlines = (DayMarkInline,)
 
     def get_queryset(self, request):
         # Отметки тянем одним запросом: скоринг считается на prefetch-кэше.
@@ -105,13 +135,36 @@ class ParticipantPeriodAdmin(admin.ModelAdmin):
         return score_participation(obj).status
 
 
+# ---------------------------------------------------------------------------
+# Отметки дней
+# ---------------------------------------------------------------------------
+
+
+class AttachmentInline(admin.TabularInline):
+    model = Attachment
+    extra = 0
+    fields = ("kind", "vk_attachment", "file", "file_link", "order")
+    readonly_fields = ("file_link",)
+    ordering = ("order", "id")
+
+    @admin.display(description="Ссылка")
+    def file_link(self, obj):
+        if not obj.file:
+            return "—"
+        return format_html('<a href="{}" target="_blank">открыть</a>', obj.file.url)
+
+
 @admin.register(DayMark)
 class DayMarkAdmin(admin.ModelAdmin):
     list_display = ("participant_name", "period_label", "date", "status", "source", "marked_at")
     list_display_links = ("date",)
+    list_editable = ("status",)
     list_filter = ("status", "source", ("participant_period__period", admin.RelatedOnlyFieldListFilter))
     search_fields = ("participant_period__participant__full_name", "participant_period__participant__vk_id")
     date_hierarchy = "date"
+    autocomplete_fields = ("participant_period",)
+    list_select_related = ("participant_period__participant", "participant_period__period")
+    save_on_top = True
     inlines = (AttachmentInline,)
 
     @admin.display(description="Участник")
@@ -121,3 +174,40 @@ class DayMarkAdmin(admin.ModelAdmin):
     @admin.display(description="Период")
     def period_label(self, obj):
         return obj.participant_period.period.label
+
+
+# ---------------------------------------------------------------------------
+# Вложения
+# ---------------------------------------------------------------------------
+
+
+@admin.register(Attachment)
+class AttachmentAdmin(admin.ModelAdmin):
+    list_display = ("id", "day_mark", "kind", "vk_attachment", "file_link", "created_at")
+    list_filter = ("kind",)
+    search_fields = (
+        "vk_attachment",
+        "day_mark__participant_period__participant__full_name",
+        "day_mark__participant_period__participant__vk_id",
+    )
+    autocomplete_fields = ("day_mark",)
+    readonly_fields = ("created_at",)
+
+    @admin.display(description="Файл")
+    def file_link(self, obj):
+        if not obj.file:
+            return "—"
+        return format_html('<a href="{}" target="_blank">открыть</a>', obj.file.url)
+
+
+# ---------------------------------------------------------------------------
+# Доступ
+# ---------------------------------------------------------------------------
+
+
+@admin.register(BannedUser)
+class BannedUserAdmin(admin.ModelAdmin):
+    list_display = ("vk_id", "reason", "created_at")
+    list_display_links = ("vk_id",)
+    search_fields = ("vk_id", "reason")
+    ordering = ("-created_at",)
