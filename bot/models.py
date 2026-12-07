@@ -139,7 +139,7 @@ class Participant(models.Model):
     # цель, пока пользователь вводит вторую). Переживает перезапуск бота.
     dialog_payload = models.JSONField("Черновик диалога", default=dict, blank=True)
 
-    consented_at = models.DateTimeField("Согласие", null=True, blank=True)  # пусто = не дал согласие
+    consented_at = models.DateTimeField("Согласие на обработку", null=True, blank=True)  # пусто = не дал согласие
     last_seen_at = models.DateTimeField("Последняя активность", null=True, blank=True)
 
     created_at = models.DateTimeField("Создан", auto_now_add=True)
