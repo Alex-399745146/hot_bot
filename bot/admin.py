@@ -140,18 +140,48 @@ class ParticipantPeriodAdmin(admin.ModelAdmin):
 # ---------------------------------------------------------------------------
 
 
+def _vk_video_link(obj):
+    """Ссылка на видео в VK: храним только строку video<owner>_<id>[_key]."""
+    value = obj.vk_attachment or ""
+    if not value.startswith("video"):
+        return "—"
+    parts = value[len("video"):].split("_")
+    if len(parts) < 2:
+        return "—"
+    return format_html(
+        '<a href="https://vk.com/video{}_{}" target="_blank">в VK</a>',
+        parts[0],
+        parts[1],
+    )
+
+
+def _preview_html(obj, height: int = 80):
+    """Миниатюра фото со ссылкой на оригинал. Для видео и файлов без копии — прочерк."""
+    if not obj.file or obj.kind != Attachment.Kind.PHOTO:
+        return "—"
+    return format_html(
+        '<a href="{0}" target="_blank"><img src="{0}" style="max-height:{1}px;border-radius:6px"></a>',
+        obj.file.url,
+        height,
+    )
+
+
 class AttachmentInline(admin.TabularInline):
     model = Attachment
     extra = 0
-    fields = ("kind", "vk_attachment", "file", "file_link", "order")
-    readonly_fields = ("file_link",)
+    fields = ("kind", "vk_attachment", "file", "preview", "file_link", "order")
+    readonly_fields = ("preview", "file_link")
     ordering = ("order", "id")
+
+    @admin.display(description="Превью")
+    def preview(self, obj):
+        return _preview_html(obj)
 
     @admin.display(description="Ссылка")
     def file_link(self, obj):
-        if not obj.file:
-            return "—"
-        return format_html('<a href="{}" target="_blank">открыть</a>', obj.file.url)
+        if obj.file:
+            return format_html('<a href="{}" target="_blank">открыть</a>', obj.file.url)
+        return _vk_video_link(obj)
 
 
 @admin.register(DayMark)
@@ -183,7 +213,7 @@ class DayMarkAdmin(admin.ModelAdmin):
 
 @admin.register(Attachment)
 class AttachmentAdmin(admin.ModelAdmin):
-    list_display = ("id", "day_mark", "kind", "vk_attachment", "file_link", "created_at")
+    list_display = ("id", "day_mark", "kind", "vk_attachment", "preview", "file_link", "created_at")
     list_filter = ("kind",)
     search_fields = (
         "vk_attachment",
@@ -191,7 +221,11 @@ class AttachmentAdmin(admin.ModelAdmin):
         "day_mark__participant_period__participant__vk_id",
     )
     autocomplete_fields = ("day_mark",)
-    readonly_fields = ("created_at",)
+    readonly_fields = ("created_at", "preview", "file_link")
+
+    @admin.display(description="Превью")
+    def preview(self, obj):
+        return _preview_html(obj, 120)
 
     @admin.display(description="Файл")
     def file_link(self, obj):
