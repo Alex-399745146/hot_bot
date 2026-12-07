@@ -63,3 +63,11 @@ DJANGO_SUPERUSER_EMAIL=admin@mail.ru
 ## 6. Обновление
 
 Пуш в `develop` → Bothost пересобирает контейнер и перезапускает.
+
+## Текущий деплой (тест)
+
+- Панель: bothost.ru, тариф Basic
+- Бот: `bot_1796673293_4580_actek`, платформа VK, ветка `develop`
+- Домен: https://hotbot.bothost.tech
+- Админка: https://hotbot.bothost.tech/admin/
+- Сборка и логи: панель Bothost → карточка бота → «Логи»
