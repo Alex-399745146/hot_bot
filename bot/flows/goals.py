@@ -35,7 +35,7 @@ def start_goals(vk, participant) -> None:
     send_message(
         vk,
         participant.vk_id,
-        texts.GOALS_INTRO.format(physical=constants.PHYSICAL_GOAL_TEXT),
+        texts.GOALS_INTRO,
         keyboard=back_keyboard(),
     )
     send_message(

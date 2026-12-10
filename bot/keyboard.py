@@ -43,7 +43,7 @@ def report_keyboard() -> VkKeyboard:
     keyboard.add_button(texts.BTN_DAY_DONE, color=VkKeyboardColor.POSITIVE)
     keyboard.add_button(texts.BTN_DAY_CHILL, color=VkKeyboardColor.NEGATIVE)
     keyboard.add_line()
-    keyboard.add_button(texts.BTN_DAY_SICK, color=VkKeyboardColor.SECONDARY)
+    keyboard.add_button(texts.BTN_DAY_SICK, color=VkKeyboardColor.PRIMARY)
     keyboard.add_line()
     _back_row(keyboard)
     return keyboard

@@ -154,7 +154,7 @@ def handle_done_report(vk, participant, message: dict) -> None:
     send_message(
         vk,
         participant.vk_id,
-        texts.REPORT_DONE_ADDED.format(count=len(draft), max_files=constants.MAX_ATTACHMENTS),
+        texts.REPORT_DONE_ADDED,
         keyboard=done_keyboard(),
     )
     logger.debug("Черновик отчёта: vk_id=%s файлов=%s", participant.vk_id, len(draft))
