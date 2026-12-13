@@ -115,7 +115,7 @@ def handle_done_report(vk, participant, message: dict) -> None:
 
     text = (message.get("text") or "").strip()
 
-    if text == texts.BTN_SEND:
+    if text == texts.BTN_FINISH:
         _submit_done(vk, participant, context)
         return
 
@@ -129,15 +129,18 @@ def handle_done_report(vk, participant, message: dict) -> None:
             send_message(vk, participant.vk_id, texts.REPORT_DONE_EMPTY, keyboard=done_keyboard())
         return
 
-    photos = [item for item in attachments if item.get("type") == "photo"]
-    videos = [item for item in attachments if item.get("type") == "video"]
+    # Один файл за сообщение: так VK не теряет вложения альбома.
+    if len(attachments) > 1:
+        send_message(vk, participant.vk_id, texts.REPORT_ONE_AT_A_TIME, keyboard=done_keyboard())
+        return
 
-    if len(photos) + len(videos) != len(attachments):
+    item = attachments[0]
+    if item.get("type") not in {"photo", "video"}:
         send_message(vk, participant.vk_id, texts.REPORT_BAD_TYPE, keyboard=done_keyboard())
         return
 
     draft = list((participant.dialog_payload or {}).get("done_files") or [])
-    if len(draft) + len(attachments) > constants.MAX_ATTACHMENTS:
+    if len(draft) >= constants.MAX_ATTACHMENTS:
         send_message(
             vk,
             participant.vk_id,
@@ -146,8 +149,8 @@ def handle_done_report(vk, participant, message: dict) -> None:
         )
         return
 
-    draft.extend(attachments)
-    payload = update_payload(participant, done_files=draft)
+    draft.append(item)
+    update_payload(participant, done_files=draft)
     if text:
         update_payload(participant, done_comment=text)
 
