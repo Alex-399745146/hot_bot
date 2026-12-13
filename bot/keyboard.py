@@ -100,7 +100,10 @@ def main_menu_keyboard(*, goals_open: bool, has_goals: bool) -> VkKeyboard:
         texts.BTN_REPORT,
         color=VkKeyboardColor.POSITIVE if has_goals else VkKeyboardColor.SECONDARY,
     )
-    keyboard.add_button(texts.BTN_ACTIVITY, color=VkKeyboardColor.SECONDARY)
+    keyboard.add_button(
+        texts.BTN_ACTIVITY,
+        color=VkKeyboardColor.POSITIVE if has_goals else VkKeyboardColor.SECONDARY,
+    )
     keyboard.add_line()
 
     if goals_open:
