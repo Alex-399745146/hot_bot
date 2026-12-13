@@ -65,6 +65,24 @@ def sick_keyboard() -> VkKeyboard:
     return keyboard
 
 
+def activity_keyboard(*, self_available: bool) -> VkKeyboard:
+    """Экран «Активность»: Буст и Встреча сверху, День для себя отдельным рядом."""
+    keyboard = VkKeyboard(one_time=False, inline=False)
+
+    keyboard.add_button(texts.BTN_ACT_BOOST, color=VkKeyboardColor.POSITIVE)
+    keyboard.add_button(texts.BTN_ACT_MEETING, color=VkKeyboardColor.POSITIVE)
+    keyboard.add_line()
+
+    keyboard.add_button(
+        texts.BTN_ACT_SELF,
+        color=VkKeyboardColor.POSITIVE if self_available else VkKeyboardColor.SECONDARY,
+    )
+    keyboard.add_line()
+
+    _back_row(keyboard)
+    return keyboard
+
+
 def main_menu_keyboard(*, goals_open: bool, has_goals: bool) -> VkKeyboard:
     """Главное меню.
 

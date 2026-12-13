@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from bot import texts
 from bot.flows.common import reset_to_menu
+from bot.flows.activity import show_activity_menu
 from bot.flows.goals import start_goals
 from bot.flows.info import show_instruction
 from bot.flows.report import show_report_menu
@@ -153,7 +154,14 @@ def handle_menu(vk, participant, text: str) -> None:
         show_instruction(vk, participant)
         return
 
-    if text in {texts.BTN_ACTIVITY, texts.BTN_PAUSE, texts.BTN_CALENDAR}:
+    if text == texts.BTN_ACTIVITY:
+        if not context.has_goals:
+            send_message(vk, participant.vk_id, texts.GOALS_REQUIRED)
+        else:
+            show_activity_menu(vk, participant)
+        return
+
+    if text in {texts.BTN_PAUSE, texts.BTN_CALENDAR}:
         send_message(vk, participant.vk_id, texts.COMING_SOON.format(title=text))
         return
 

@@ -7,6 +7,7 @@
 import logging
 
 from bot import texts
+from bot.flows.activity import handle_activity_input, handle_activity_menu, show_activity_menu
 from bot.flows.consent import handle_consent, show_consent
 from bot.flows.common import reset_to_menu
 from bot.flows.goals import handle_goal_habit, handle_goal_quit
@@ -32,11 +33,13 @@ HELP_TEXTS = {"/help", "помощь"}
 MESSAGE_HANDLERS = {
     # Этим состояниям нужен весь объект сообщения (вложения), а не только текст.
     DialogState.REPORT_DONE: handle_done_report,
+    DialogState.ACTIVITY_INPUT: handle_activity_input,
 }
 
 BACK_TARGETS = {
     DialogState.REPORT_CHILL: show_report_menu,
     DialogState.REPORT_SICK: show_report_menu,
+    DialogState.ACTIVITY_INPUT: show_activity_menu,
 }
 
 HANDLERS = {
@@ -47,6 +50,7 @@ HANDLERS = {
     DialogState.REPORT_CHILL: handle_chill_confirm,
     DialogState.REPORT_SICK: handle_sick_confirm,
     DialogState.INFO: handle_info,
+    DialogState.ACTIVITY_MENU: handle_activity_menu,
 }
 
 

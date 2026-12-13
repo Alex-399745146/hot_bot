@@ -11,6 +11,8 @@ from django.utils.html import format_html, format_html_join
 from bot import constants
 
 from bot.models import (
+    Activity,
+    ActivityAttachment,
     Attachment,
     BannedUser,
     DayMark,
@@ -98,6 +100,7 @@ class ParticipantPeriodAdmin(admin.ModelAdmin):
         "status",
         "has_goals",
         "points",
+        "activity_points",
         "chill_days",
         "final_status",
     )
@@ -115,7 +118,7 @@ class ParticipantPeriodAdmin(admin.ModelAdmin):
             super()
             .get_queryset(request)
             .select_related("participant", "period")
-            .prefetch_related("day_marks")
+            .prefetch_related("day_marks", "activities")
         )
 
     @admin.display(description="Участник")
@@ -128,7 +131,11 @@ class ParticipantPeriodAdmin(admin.ModelAdmin):
 
     @admin.display(description="Баллы")
     def points(self, obj):
-        return score_participation(obj).points
+        return score_participation(obj).total
+
+    @admin.display(description="Активности")
+    def activity_points(self, obj):
+        return score_participation(obj).activity_points
 
     @admin.display(description="Chill")
     def chill_days(self, obj):
@@ -267,6 +274,58 @@ class DayMarkAdmin(admin.ModelAdmin):
     @admin.display(description="Период")
     def period_label(self, obj):
         return obj.participant_period.period.label
+
+
+
+# ---------------------------------------------------------------------------
+# Активности
+# ---------------------------------------------------------------------------
+
+
+class ActivityAttachmentInline(admin.TabularInline):
+    model = ActivityAttachment
+    extra = 0
+    fields = ("kind", "vk_attachment", "file", "preview")
+    readonly_fields = ("preview",)
+    ordering = ("id",)
+
+    @admin.display(description="Превью")
+    def preview(self, obj):
+        return _preview_html(obj)
+
+
+class ActivityInline(admin.TabularInline):
+    model = Activity
+    extra = 0
+    fields = ("date", "kind", "comment")
+    ordering = ("-date",)
+
+
+@admin.register(Activity)
+class ActivityAdmin(admin.ModelAdmin):
+    list_display = ("participant_name", "period_label", "date", "kind", "short_comment")
+    list_filter = ("kind", ("participant_period__period", admin.RelatedOnlyFieldListFilter))
+    search_fields = (
+        "participant_period__participant__full_name",
+        "participant_period__participant__vk_id",
+        "comment",
+    )
+    date_hierarchy = "date"
+    autocomplete_fields = ("participant_period",)
+    list_select_related = ("participant_period__participant", "participant_period__period")
+    inlines = (ActivityAttachmentInline,)
+
+    @admin.display(description="Участник")
+    def participant_name(self, obj):
+        return obj.participant_period.participant
+
+    @admin.display(description="Период")
+    def period_label(self, obj):
+        return obj.participant_period.period.label
+
+    @admin.display(description="Комментарий")
+    def short_comment(self, obj):
+        return (obj.comment or "")[:60]
 
 
 # ---------------------------------------------------------------------------

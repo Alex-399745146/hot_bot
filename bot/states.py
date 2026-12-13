@@ -22,3 +22,5 @@ class DialogState(models.TextChoices):
     REPORT_CHILL = "report_chill", "Подтверждение Chill"
     REPORT_SICK = "report_sick", "Отчёт «Больничный»"
     INFO = "info", "Инструкция"
+    ACTIVITY_MENU = "activity_menu", "Выбор активности"
+    ACTIVITY_INPUT = "activity_input", "Ввод активности"

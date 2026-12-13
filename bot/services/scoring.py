@@ -11,7 +11,7 @@
 - активности (День для себя, Буст, Встреча) — 2-я итерация.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from bot import constants
 from bot.models import ParticipantPeriod
@@ -25,6 +25,11 @@ class Score:
     sick: int  # Б
     late: int  # ОП_1 + ОП_0
     paused: bool  # сезон не начат (Пауза)
+    activity_points: int = 0  # активности: 1 балл каждая
+
+    @property
+    def total(self) -> int:
+        return self.points + self.activity_points
 
     @property
     def is_out(self) -> bool:
@@ -63,7 +68,8 @@ def score_marks(marks) -> Score:
 
 
 def score_participation(participation: ParticipantPeriod) -> Score:
-    return score_marks(participation.day_marks.all())
+    score = score_marks(participation.day_marks.all())
+    return replace(score, activity_points=participation.activities.count())
 
 
 def period_table(period) -> list[tuple[ParticipantPeriod, Score, int | None]]:
@@ -81,7 +87,7 @@ def period_table(period) -> list[tuple[ParticipantPeriod, Score, int | None]]:
     rows = [(pp, score_participation(pp)) for pp in participations]
 
     active_points = sorted(
-        {score.points for _, score in rows if not score.paused and not score.is_out},
+        {score.total for _, score in rows if not score.paused and not score.is_out},
         reverse=True,
     )
     places = {points: index + 1 for index, points in enumerate(active_points[:3])}
@@ -90,8 +96,8 @@ def period_table(period) -> list[tuple[ParticipantPeriod, Score, int | None]]:
     for participation, score in rows:
         place = None
         if not score.paused and not score.is_out:
-            place = places.get(score.points)
+            place = places.get(score.total)
         result.append((participation, score, place))
 
-    result.sort(key=lambda row: (-row[1].points, str(row[0].participant)))
+    result.sort(key=lambda row: (-row[1].total, str(row[0].participant)))
     return result

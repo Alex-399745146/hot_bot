@@ -282,6 +282,80 @@ class PausedParticipant(ParticipantPeriod):
 
 
 # ---------------------------------------------------------------------------
+# Активности
+# ---------------------------------------------------------------------------
+
+
+class Activity(models.Model):
+    """Активность участника: день для себя, буст или встреча.
+
+    Это отдельное событие, не статус дня: в один день можно и отметить
+    «День выполнен», и добавить буст. Каждая активность — 1 балл.
+    """
+
+    class Kind(models.TextChoices):
+        SELF_DAY = "self_day", "День для себя"
+        BOOST = "boost", "Буст"
+        MEETING = "meeting", "Встреча"
+
+    participant_period = models.ForeignKey(
+        ParticipantPeriod,
+        on_delete=models.CASCADE,
+        related_name="activities",
+        verbose_name="Участие",
+    )
+    date = models.DateField("Дата")
+    kind = models.CharField("Тип", max_length=20, choices=Kind)
+    comment = models.TextField("Комментарий")
+    created_at = models.DateTimeField("Создана", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Активность"
+        verbose_name_plural = "Активности"
+        ordering = ("-date", "id")
+
+    def __str__(self):
+        return f"{self.participant_period.participant} {self.date}: {self.get_kind_display()}"
+
+
+def activity_attachment_path(instance: "ActivityAttachment", filename: str) -> str:
+    """media/activities/2026-12/123456/2026-12-05/<uuid>.jpg"""
+    activity = instance.activity
+    pp = activity.participant_period
+    suffix = Path(filename).suffix.lower() or ".jpg"
+    return (
+        f"activities/{pp.period.year}-{pp.period.month:02d}/"
+        f"{pp.participant.vk_id}/{activity.date:%Y-%m-%d}/{uuid4().hex}{suffix}"
+    )
+
+
+class ActivityAttachment(models.Model):
+    """Вложение активности: фото скачиваем, видео храним ссылкой."""
+
+    class Kind(models.TextChoices):
+        PHOTO = "photo", "Фото"
+        VIDEO = "video", "Видео"
+
+    activity = models.ForeignKey(
+        Activity,
+        on_delete=models.CASCADE,
+        related_name="attachments",
+        verbose_name="Активность",
+    )
+    kind = models.CharField("Тип", max_length=10, choices=Kind, default=Kind.PHOTO)
+    vk_attachment = models.CharField("Вложение VK", max_length=255, blank=True, default="")
+    file = models.FileField("Файл", upload_to=activity_attachment_path, blank=True, default="")
+    created_at = models.DateTimeField("Создано", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Вложение активности"
+        verbose_name_plural = "Вложения активностей"
+
+    def __str__(self):
+        return self.vk_attachment or self.file.name or f"Вложение #{self.pk}"
+
+
+# ---------------------------------------------------------------------------
 # Дни и отметки
 # ---------------------------------------------------------------------------
 
