@@ -353,6 +353,10 @@ def _guard(vk, participant) -> ReportContext | None:
         send_message(vk, participant.vk_id, texts.GOALS_REQUIRED)
         return None
 
+    if context.participation.status == ParticipantPeriod.Status.PAUSED:
+        send_message(vk, participant.vk_id, texts.PAUSED_NOTICE)
+        return None
+
     if context.mark is not None:
         send_message(
             vk,

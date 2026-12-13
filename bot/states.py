@@ -24,3 +24,5 @@ class DialogState(models.TextChoices):
     INFO = "info", "Инструкция"
     ACTIVITY_MENU = "activity_menu", "Выбор активности"
     ACTIVITY_INPUT = "activity_input", "Ввод активности"
+    PAUSE_MENU = "pause_menu", "Подтверждение паузы"
+    PAUSE_CANCEL = "pause_cancel", "Отмена паузы"

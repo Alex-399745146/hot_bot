@@ -14,6 +14,14 @@ def _back_row(keyboard: VkKeyboard) -> None:
     keyboard.add_button(texts.BTN_MAIN_MENU, color=VkKeyboardColor.SECONDARY)
 
 
+def _confirm_keyboard(title: str) -> VkKeyboard:
+    keyboard = VkKeyboard(one_time=False, inline=False)
+    keyboard.add_button(title, color=VkKeyboardColor.POSITIVE)
+    keyboard.add_line()
+    _back_row(keyboard)
+    return keyboard
+
+
 def consent_keyboard() -> VkKeyboard:
     keyboard = VkKeyboard(one_time=False, inline=False)
     keyboard.add_button(texts.BTN_CONSENT_YES, color=VkKeyboardColor.POSITIVE)
@@ -24,15 +32,6 @@ def consent_keyboard() -> VkKeyboard:
 def back_keyboard() -> VkKeyboard:
     """Клавиатура вложенных экранов: «Назад» и «Главное меню»."""
     keyboard = VkKeyboard(one_time=False, inline=False)
-    _back_row(keyboard)
-    return keyboard
-
-
-def done_keyboard() -> VkKeyboard:
-    """Экран «День выполнен»: отправить + навигация."""
-    keyboard = VkKeyboard(one_time=False, inline=False)
-    keyboard.add_button(texts.BTN_FINISH, color=VkKeyboardColor.POSITIVE)
-    keyboard.add_line()
     _back_row(keyboard)
     return keyboard
 
@@ -49,20 +48,29 @@ def report_keyboard() -> VkKeyboard:
     return keyboard
 
 
-def chill_keyboard() -> VkKeyboard:
+def done_keyboard() -> VkKeyboard:
+    """Экран «День выполнен»: отправить + навигация."""
     keyboard = VkKeyboard(one_time=False, inline=False)
-    keyboard.add_button(texts.BTN_CONFIRM, color=VkKeyboardColor.POSITIVE)
+    keyboard.add_button(texts.BTN_FINISH, color=VkKeyboardColor.POSITIVE)
     keyboard.add_line()
     _back_row(keyboard)
     return keyboard
+
+
+def chill_keyboard() -> VkKeyboard:
+    return _confirm_keyboard(texts.BTN_CONFIRM)
 
 
 def sick_keyboard() -> VkKeyboard:
-    keyboard = VkKeyboard(one_time=False, inline=False)
-    keyboard.add_button(texts.BTN_SICK_NOTIFIED, color=VkKeyboardColor.POSITIVE)
-    keyboard.add_line()
-    _back_row(keyboard)
-    return keyboard
+    return _confirm_keyboard(texts.BTN_SICK_NOTIFIED)
+
+
+def pause_keyboard() -> VkKeyboard:
+    return _confirm_keyboard(texts.BTN_CONFIRM)
+
+
+def cancel_pause_keyboard() -> VkKeyboard:
+    return _confirm_keyboard(texts.BTN_RETURN)
 
 
 def activity_keyboard(*, self_available: bool) -> VkKeyboard:
@@ -83,30 +91,26 @@ def activity_keyboard(*, self_available: bool) -> VkKeyboard:
     return keyboard
 
 
-def main_menu_keyboard(*, goals_open: bool, has_goals: bool) -> VkKeyboard:
+def main_menu_keyboard(*, goals_open: bool, has_goals: bool, is_paused: bool = False) -> VkKeyboard:
     """Главное меню.
 
-    goals_open — сейчас открыто окно целей (29–04);
-    has_goals  — цели на сезон уже заданы.
-
-    После 04 числа этаж целей и паузы скрывается целиком: остаются
-    «Отметиться», «Активность», «Календарь», «Инструкция».
-    Неактивные кнопки остаются на месте, но серые: нажатие обрабатывается
-    сценарием и отвечает «появится в следующей версии».
+    goals_open — открыто окно целей (29–04);
+    has_goals  — цели на сезон заданы;
+    is_paused  — участник на паузе: отметки недоступны, можно только отменить.
     """
     keyboard = VkKeyboard(one_time=False, inline=False)
 
-    keyboard.add_button(
-        texts.BTN_REPORT,
-        color=VkKeyboardColor.POSITIVE if has_goals else VkKeyboardColor.SECONDARY,
-    )
-    keyboard.add_button(
-        texts.BTN_ACTIVITY,
-        color=VkKeyboardColor.POSITIVE if has_goals else VkKeyboardColor.SECONDARY,
-    )
+    active_color = VkKeyboardColor.POSITIVE if has_goals and not is_paused else VkKeyboardColor.SECONDARY
+
+    keyboard.add_button(texts.BTN_REPORT, color=active_color)
+    keyboard.add_button(texts.BTN_ACTIVITY, color=active_color)
     keyboard.add_line()
 
-    if goals_open:
+    if is_paused:
+        if goals_open:
+            keyboard.add_button(texts.BTN_CANCEL_PAUSE, color=VkKeyboardColor.PRIMARY)
+            keyboard.add_line()
+    elif goals_open:
         goals_title = texts.BTN_GOALS_EDIT if has_goals else texts.BTN_GOALS
         keyboard.add_button(goals_title, color=VkKeyboardColor.PRIMARY)
         keyboard.add_button(texts.BTN_PAUSE, color=VkKeyboardColor.SECONDARY)

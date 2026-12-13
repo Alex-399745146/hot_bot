@@ -13,6 +13,7 @@ from bot.flows.common import reset_to_menu
 from bot.flows.goals import handle_goal_habit, handle_goal_quit
 from bot.flows.info import handle_info, show_instruction
 from bot.flows.menu import MENU_BUTTONS, handle_menu, show_menu
+from bot.flows.pause import handle_cancel_confirm, handle_pause_confirm
 from bot.flows.report import (
     handle_chill_confirm,
     handle_done_report,
@@ -51,6 +52,8 @@ HANDLERS = {
     DialogState.REPORT_SICK: handle_sick_confirm,
     DialogState.INFO: handle_info,
     DialogState.ACTIVITY_MENU: handle_activity_menu,
+    DialogState.PAUSE_MENU: handle_pause_confirm,
+    DialogState.PAUSE_CANCEL: handle_cancel_confirm,
 }
 
 

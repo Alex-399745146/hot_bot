@@ -57,6 +57,10 @@ def show_activity_menu(vk, participant) -> None:
         send_message(vk, participant.vk_id, texts.GOALS_REQUIRED)
         return
 
+    if participation.status == ParticipantPeriod.Status.PAUSED:
+        send_message(vk, participant.vk_id, texts.PAUSED_NOTICE)
+        return
+
     set_state(participant, DialogState.ACTIVITY_MENU)
     send_message(
         vk,
@@ -77,6 +81,10 @@ def handle_activity_menu(vk, participant, text: str) -> None:
     _, participation, _ = _context(participant)
     if participation is None or not participation.has_goals:
         send_message(vk, participant.vk_id, texts.GOALS_REQUIRED)
+        return
+
+    if participation.status == ParticipantPeriod.Status.PAUSED:
+        send_message(vk, participant.vk_id, texts.PAUSED_NOTICE)
         return
 
     if (

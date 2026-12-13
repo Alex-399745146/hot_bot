@@ -98,6 +98,7 @@ class ParticipantPeriodAdmin(admin.ModelAdmin):
         "participant_name",
         "period",
         "status",
+        "pause_months",
         "has_goals",
         "points",
         "activity_points",

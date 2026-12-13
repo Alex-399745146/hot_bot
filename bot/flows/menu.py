@@ -11,6 +11,7 @@ from bot import texts
 from bot.flows.common import reset_to_menu
 from bot.flows.activity import show_activity_menu
 from bot.flows.goals import start_goals
+from bot.flows.pause import show_cancel_confirm, show_pause_confirm
 from bot.flows.info import show_instruction
 from bot.flows.report import show_report_menu
 from bot.keyboard import main_menu_keyboard
@@ -29,6 +30,7 @@ MENU_BUTTONS = {
     texts.BTN_GOALS,
     texts.BTN_GOALS_EDIT,
     texts.BTN_PAUSE,
+    texts.BTN_CANCEL_PAUSE,
     texts.BTN_CALENDAR,
     texts.BTN_INFO,
 }
@@ -44,6 +46,7 @@ class MenuContext:
     next_goals_from: date | None = None
     next_goals_to: date | None = None
     today_mark: DayMark | None = None
+    is_paused: bool = False
 
     def next_window(self) -> tuple[date, date]:
         """Ближайшее будущее окно целей; если данных нет — окно текущего сезона."""
@@ -78,6 +81,8 @@ def get_context(participant, today: date | None = None) -> MenuContext:
         date=reporting_date(),
     ).first()
 
+    is_paused = participation.status == ParticipantPeriod.Status.PAUSED
+
     return MenuContext(
         period=period,
         has_goals=has_goals,
@@ -85,6 +90,7 @@ def get_context(participant, today: date | None = None) -> MenuContext:
         next_goals_from=upcoming.goals_from if upcoming else None,
         next_goals_to=upcoming.goals_to if upcoming else None,
         today_mark=today_mark,
+        is_paused=is_paused,
     )
 
 
@@ -96,7 +102,9 @@ def show_menu(vk, participant, prefix: str = "") -> None:
         send_message(vk, participant.vk_id, texts.SEASON_NOT_OPEN)
         return
 
-    if context.today_mark is not None:
+    if context.is_paused:
+        body = texts.PAUSED_TEXT.format(period=context.period.label)
+    elif context.today_mark is not None:
         body = texts.MENU_ALREADY_TODAY.format(status=context.today_mark.get_status_display())
     elif context.has_goals or context.goals_open:
         body = texts.MENU_TEXT
@@ -118,6 +126,7 @@ def show_menu(vk, participant, prefix: str = "") -> None:
         keyboard=main_menu_keyboard(
             goals_open=context.goals_open,
             has_goals=context.has_goals,
+            is_paused=context.is_paused,
         ),
     )
 
@@ -125,6 +134,18 @@ def show_menu(vk, participant, prefix: str = "") -> None:
 def handle_menu(vk, participant, text: str) -> None:
     """Нажатия в главном меню."""
     context = get_context(participant)
+
+    if text == texts.BTN_PAUSE:
+        show_pause_confirm(vk, participant)
+        return
+
+    if text == texts.BTN_CANCEL_PAUSE:
+        show_cancel_confirm(vk, participant)
+        return
+
+    if text in {texts.BTN_REPORT, texts.BTN_ACTIVITY} and context.is_paused:
+        send_message(vk, participant.vk_id, texts.PAUSED_NOTICE)
+        return
 
     if text == texts.BTN_REPORT:
         if not context.has_goals:
@@ -161,7 +182,7 @@ def handle_menu(vk, participant, text: str) -> None:
             show_activity_menu(vk, participant)
         return
 
-    if text in {texts.BTN_PAUSE, texts.BTN_CALENDAR}:
+    if text == texts.BTN_CALENDAR:
         send_message(vk, participant.vk_id, texts.COMING_SOON.format(title=text))
         return
 
