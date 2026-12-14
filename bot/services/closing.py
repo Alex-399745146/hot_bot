@@ -53,6 +53,7 @@ def close_participation(participation: ParticipantPeriod, today: date | None = N
         # Решение ещё не принято — окно целей идёт, пауза не ставится.
         if today <= period.goals_to:
             return 0
+        _auto_pause(participation)
         return _fill_paused(participation)
 
     # Цели есть: человек участвует, пауза больше не нужна.
@@ -66,6 +67,27 @@ def close_participation(participation: ParticipantPeriod, today: date | None = N
         )
 
     return _fill_chill(participation, today)
+
+
+def _auto_pause(participation: ParticipantPeriod) -> None:
+    """Пятое число, цели так и не поставлены: перевести участие в паузу.
+
+    Идемпотентно: счётчик месяцев растёт только при смене статуса,
+    поэтому повторные запуски close_days ничего не меняют.
+    """
+    if participation.status == ParticipantPeriod.Status.PAUSED:
+        return
+
+    participation.status = ParticipantPeriod.Status.PAUSED
+    participation.pause_months += 1
+    participation.save(update_fields=("status", "pause_months"))
+
+    logger.info(
+        "Авто-пауза: vk_id=%s период=%s месяцев=%s",
+        participation.participant.vk_id,
+        participation.period.label,
+        participation.pause_months,
+    )
 
 
 def _fill_chill(participation: ParticipantPeriod, today: date) -> int:
