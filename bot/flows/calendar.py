@@ -70,8 +70,9 @@ def _show_days(vk, participant, week_number: int) -> None:
 
     first = (week_number - 1) * WEEK_LENGTH + 1
     last = week_number * WEEK_LENGTH
+    editable = {today, today - timedelta(days=1)}
     days = [
-        (d, date(period.year, period.month, d) <= today)
+        (d, date(period.year, period.month, d) <= today, date(period.year, period.month, d) in editable)
         for d in range(first, last + 1)
         if d <= constants.PERIOD_END_DAY
     ]

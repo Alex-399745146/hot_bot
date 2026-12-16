@@ -104,16 +104,22 @@ def calendar_weeks_keyboard(weeks: list[tuple[int, int, int]]) -> VkKeyboard:
     return keyboard
 
 
-def calendar_days_keyboard(days: list[tuple[int, bool]]) -> VkKeyboard:
-    """Дни недели: (число, доступен ли для просмотра). 4 кнопки в ряд."""
+def calendar_days_keyboard(days: list[tuple[int, bool, bool]]) -> VkKeyboard:
+    """Дни недели: (число, доступен, редактируемый). 4 кнопки в ряд.
+
+    Недоступные — серые; вчера и сегодня (редактируемые) — зелёные; остальные — синие.
+    """
     keyboard = VkKeyboard(one_time=False, inline=False)
-    for i, (day, enabled) in enumerate(days):
+    for i, (day, enabled, editable) in enumerate(days):
         if i and i % 4 == 0:
             keyboard.add_line()
-        keyboard.add_button(
-            f"{day:02d}",
-            color=VkKeyboardColor.PRIMARY if enabled else VkKeyboardColor.SECONDARY,
-        )
+        if not enabled:
+            color = VkKeyboardColor.SECONDARY
+        elif editable:
+            color = VkKeyboardColor.POSITIVE
+        else:
+            color = VkKeyboardColor.PRIMARY
+        keyboard.add_button(f"{day:02d}", color=color)
     keyboard.add_line()
     _back_row(keyboard)
     return keyboard
