@@ -1,12 +1,16 @@
-"""Экран «Отметиться»: выбор статуса дня.
+"""Экран «Отметиться»: отметка дня и правка вчерашнего/сегодняшнего дня.
 
-Сохранение: Chill и Больничный — здесь, «День выполнен» с медиа — шаг 10
-(передан второму разработчику).
+Правила:
+- обычный «Отметиться» из меню — только на сегодня и только если отметки нет;
+- из календаря можно открыть сегодня и вчера (даже если отметка уже есть);
+- «День выполнен» за вчера (поздняя правка) → ОП_1 (первые 3) или ОП_0;
+- ОП_0 = 0 баллов и идёт в счётчик Chill; ОП_1 = 1 балл;
+- Chill и Больничный при правке вчера не превращаются в опоздание.
 """
 
 import logging
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 
 import requests
 from django.core.files.base import ContentFile
@@ -15,7 +19,13 @@ from django.utils import timezone
 
 from bot import constants, texts
 from bot.flows.common import set_state, update_payload
-from bot.keyboard import back_keyboard, chill_keyboard, done_keyboard, report_keyboard, sick_keyboard
+from bot.keyboard import (
+    back_keyboard,
+    chill_keyboard,
+    done_keyboard,
+    report_keyboard,
+    sick_keyboard,
+)
 from bot.models import Attachment, DayMark, ParticipantPeriod, Period
 from bot.services.clock import reporting_date
 from bot.services.periods import current_period
@@ -35,8 +45,17 @@ class ReportContext:
     mark: DayMark | None
 
 
+def _target_day(participant) -> date:
+    raw = (participant.dialog_payload or {}).get("report_day")
+    return date.fromisoformat(raw) if raw else reporting_date()
+
+
+def _edit_mode(participant) -> bool:
+    return bool((participant.dialog_payload or {}).get("report_edit"))
+
+
 def get_context(participant, day: date | None = None) -> ReportContext:
-    day = day or reporting_date()
+    day = day or _target_day(participant)
     period = current_period(day)
 
     if period is None:
@@ -54,12 +73,32 @@ def get_context(participant, day: date | None = None) -> ReportContext:
     return ReportContext(period=period, participation=participation, day=day, mark=mark)
 
 
-def chill_count(participation: ParticipantPeriod) -> int:
+def chill_count(participation: ParticipantPeriod, exclude_day: date | None = None) -> int:
     """Сколько chill уже было в сезоне (ОП_0 тоже считается chill)."""
-    return DayMark.objects.filter(
+    marks = DayMark.objects.filter(
         participant_period=participation,
         status__in=constants.CHILL_STATUSES,
-    ).count()
+    )
+    if exclude_day is not None:
+        marks = marks.exclude(date=exclude_day)
+    return marks.count()
+
+
+def open_day_from_calendar(vk, participant, day: date) -> None:
+    """Открыть «Отметиться» для сегодня/вчера из календаря (правка разрешена)."""
+    today = reporting_date()
+    if day not in (today, today - timedelta(days=1)):
+        send_message(vk, participant.vk_id, texts.EDIT_ONLY_DAYS)
+        return
+
+    update_payload(
+        participant,
+        report_day=day.isoformat(),
+        report_edit=True,
+        done_files=[],
+        done_comment="",
+    )
+    show_report_menu(vk, participant)
 
 
 def show_report_menu(vk, participant) -> None:
@@ -87,8 +126,13 @@ def handle_report_menu(vk, participant, text: str) -> None:
     show_sick_confirm(vk, participant)
 
 
+# ---------------------------------------------------------------------------
+# «День выполнен» с медиа
+# ---------------------------------------------------------------------------
+
+
 def show_done_prompt(vk, participant) -> None:
-    """Экран «День выполнен»: собираем файлы до нажатия «Отправить»."""
+    """Экран «День выполнен»: собираем файлы до нажатия «Готово»."""
     context = _guard(vk, participant)
     if context is None:
         return
@@ -181,7 +225,8 @@ def _submit_done(vk, participant, context: ReportContext) -> None:
         else:
             files.append(("video", item, None))
 
-    mark = _save_done(context, payload.get("done_comment", ""), files)
+    status = _resolve_status(context, DayMark.Status.DONE)
+    mark = _save_done(context, status, payload.get("done_comment", ""), files)
     if mark is None:
         send_message(
             vk,
@@ -195,22 +240,51 @@ def _submit_done(vk, participant, context: ReportContext) -> None:
         return
 
     logger.info(
-        "День выполнен: vk_id=%s date=%s files=%s",
+        "День выполнен: vk_id=%s date=%s status=%s files=%s",
         participant.vk_id,
         context.day,
+        status,
         len(files),
     )
-    _finish(vk, participant, texts.REPORT_DONE_SAVED)
+
+    if status == DayMark.Status.OP1:
+        message = texts.REPORT_DONE_OP1.format(date=f"{context.day:%d.%m.%Y}")
+    elif status == DayMark.Status.OP0:
+        message = texts.REPORT_DONE_OP0.format(date=f"{context.day:%d.%m.%Y}")
+    else:
+        message = texts.REPORT_DONE_SAVED
+
+    _finish(vk, participant, message)
 
 
-def _save_done(context: ReportContext, comment: str, files) -> DayMark | None:
-    """Сохранить отметку и вложения одной транзакцией."""
+def _resolve_status(context: ReportContext, status: str) -> str:
+    """Поздний отчёт «День выполнен» за вчера становится ОП_1 / ОП_0."""
+    today = reporting_date()
+    if context.day >= today or status != DayMark.Status.DONE:
+        return status
+
+    late_count = (
+        DayMark.objects.filter(
+            participant_period=context.participation,
+            status__in=(DayMark.Status.OP1, DayMark.Status.OP0),
+        )
+        .exclude(date=context.day)
+        .count()
+    )
+    if late_count < constants.MAX_LATE_WITH_POINTS:
+        return DayMark.Status.OP1
+    return DayMark.Status.OP0
+
+
+def _save_done(context: ReportContext, status: str, comment: str, files) -> DayMark | None:
+    """Сохранить (или перезаписать) отметку и вложения одной транзакцией."""
     try:
         with transaction.atomic():
+            _remove_mark(context.mark)
             mark = DayMark.objects.create(
                 participant_period=context.participation,
                 date=context.day,
-                status=DayMark.Status.DONE,
+                status=status,
                 comment=comment,
                 marked_at=timezone.now(),
                 source=DayMark.Source.BOT,
@@ -228,6 +302,16 @@ def _save_done(context: ReportContext, comment: str, files) -> DayMark | None:
             return mark
     except IntegrityError:
         return None
+
+
+def _remove_mark(mark: DayMark | None) -> None:
+    """Удалить существующую отметку и её файлы (при перезаписи)."""
+    if mark is None:
+        return
+    for attachment in mark.attachments.all():
+        if attachment.file:
+            attachment.file.delete(save=False)
+    mark.delete()
 
 
 def _vk_string(kind: str, obj: dict) -> str:
@@ -270,12 +354,17 @@ def _best_photo_url(photo: dict) -> str:
     return best.get("url", "")
 
 
+# ---------------------------------------------------------------------------
+# Chill и Больничный
+# ---------------------------------------------------------------------------
+
+
 def show_chill_confirm(vk, participant) -> None:
     context = _guard(vk, participant)
     if context is None:
         return
 
-    number = chill_count(context.participation) + 1
+    number = chill_count(context.participation, exclude_day=context.day if context.mark else None) + 1
     set_state(participant, DialogState.REPORT_CHILL)
     send_message(
         vk,
@@ -341,9 +430,15 @@ def handle_sick_confirm(vk, participant, text: str) -> None:
     _finish(vk, participant, texts.REPORT_SICK_DONE.format(date=f"{context.day:%d.%m.%Y}"))
 
 
+# ---------------------------------------------------------------------------
+# Общие проверки и запись
+# ---------------------------------------------------------------------------
+
+
 def _guard(vk, participant) -> ReportContext | None:
-    """Общие проверки: сезон, цели, отсутствие отметки за день."""
+    """Общие проверки: сезон, цели, пауза, отсутствие отметки (кроме правки)."""
     context = get_context(participant)
+    edit_mode = _edit_mode(participant)
 
     if context.period is None:
         send_message(vk, participant.vk_id, texts.REPORT_NO_SEASON)
@@ -357,7 +452,7 @@ def _guard(vk, participant) -> ReportContext | None:
         send_message(vk, participant.vk_id, texts.PAUSED_NOTICE)
         return None
 
-    if context.mark is not None:
+    if context.mark is not None and not edit_mode:
         send_message(
             vk,
             participant.vk_id,
@@ -373,9 +468,10 @@ def _guard(vk, participant) -> ReportContext | None:
 
 
 def _save(vk, participant, context: ReportContext, status: str) -> DayMark | None:
-    """Записать отметку. Гонку по уникальному ключу превращаем в понятный ответ."""
+    """Записать (или перезаписать в режиме правки) отметку."""
     try:
         with transaction.atomic():
+            _remove_mark(context.mark)
             return DayMark.objects.create(
                 participant_period=context.participation,
                 date=context.day,

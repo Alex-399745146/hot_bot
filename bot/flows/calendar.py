@@ -165,15 +165,9 @@ def handle_calendar_view(vk, participant, text: str) -> None:
         send_message(vk, participant.vk_id, texts.SEASON_NOT_OPEN)
         return
 
-    mark = participation.day_marks.filter(date=day).first()
-    if mark is None and day == today:
-        # Сегодня ещё не отмечено — обычный путь «Отметиться».
-        from bot.flows.report import show_report_menu
+    from bot.flows.report import open_day_from_calendar
 
-        show_report_menu(vk, participant)
-        return
-
-    send_message(vk, participant.vk_id, texts.CALENDAR_EDIT_SOON)
+    open_day_from_calendar(vk, participant, day)
 
 
 def back_to_days(vk, participant) -> None:
