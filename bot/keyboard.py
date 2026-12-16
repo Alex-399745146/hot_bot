@@ -166,6 +166,6 @@ def main_menu_keyboard(
         keyboard.add_button(texts.BTN_PAUSE, color=VkKeyboardColor.SECONDARY)
         keyboard.add_line()
 
-    keyboard.add_button(texts.BTN_CALENDAR, color=VkKeyboardColor.SECONDARY)
+    keyboard.add_button(texts.BTN_CALENDAR, color=VkKeyboardColor.PRIMARY)
     keyboard.add_button(texts.BTN_INFO, color=VkKeyboardColor.PRIMARY)
     return keyboard
