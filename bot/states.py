@@ -26,3 +26,6 @@ class DialogState(models.TextChoices):
     ACTIVITY_INPUT = "activity_input", "Ввод активности"
     PAUSE_MENU = "pause_menu", "Подтверждение паузы"
     PAUSE_CANCEL = "pause_cancel", "Отмена паузы"
+    CALENDAR_WEEKS = "calendar_weeks", "Календарь: недели"
+    CALENDAR_DAYS = "calendar_days", "Календарь: дни"
+    CALENDAR_VIEW = "calendar_view", "Календарь: день"

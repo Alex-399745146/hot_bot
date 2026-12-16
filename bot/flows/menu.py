@@ -10,6 +10,7 @@ from django.utils import timezone
 from bot import texts
 from bot.flows.common import reset_to_menu
 from bot.flows.activity import show_activity_menu
+from bot.flows.calendar import show_calendar
 from bot.flows.goals import start_goals
 from bot.flows.pause import handle_return_from_pause, show_cancel_confirm, show_pause_confirm
 from bot.flows.info import show_instruction
@@ -198,7 +199,7 @@ def handle_menu(vk, participant, text: str) -> None:
         return
 
     if text == texts.BTN_CALENDAR:
-        send_message(vk, participant.vk_id, texts.COMING_SOON.format(title=text))
+        show_calendar(vk, participant)
         return
 
     send_message(vk, participant.vk_id, texts.UNKNOWN_TEXT)

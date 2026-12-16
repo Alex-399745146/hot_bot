@@ -91,6 +91,43 @@ def activity_keyboard(*, self_available: bool) -> VkKeyboard:
     return keyboard
 
 
+def calendar_weeks_keyboard(weeks: list[tuple[int, int, int]]) -> VkKeyboard:
+    """Недели сезона: (номер, первый день, последний день)."""
+    keyboard = VkKeyboard(one_time=False, inline=False)
+    for n, a, b in weeks:
+        keyboard.add_button(
+            texts.BTN_WEEK.format(n=n, a=a, b=b),
+            color=VkKeyboardColor.PRIMARY,
+        )
+        keyboard.add_line()
+    _back_row(keyboard)
+    return keyboard
+
+
+def calendar_days_keyboard(days: list[tuple[int, bool]]) -> VkKeyboard:
+    """Дни недели: (число, доступен ли для просмотра). 4 кнопки в ряд."""
+    keyboard = VkKeyboard(one_time=False, inline=False)
+    for i, (day, enabled) in enumerate(days):
+        if i and i % 4 == 0:
+            keyboard.add_line()
+        keyboard.add_button(
+            f"{day:02d}",
+            color=VkKeyboardColor.PRIMARY if enabled else VkKeyboardColor.SECONDARY,
+        )
+    keyboard.add_line()
+    _back_row(keyboard)
+    return keyboard
+
+
+def calendar_day_keyboard(*, editable: bool) -> VkKeyboard:
+    keyboard = VkKeyboard(one_time=False, inline=False)
+    if editable:
+        keyboard.add_button(texts.BTN_CALENDAR_EDIT, color=VkKeyboardColor.POSITIVE)
+        keyboard.add_line()
+    _back_row(keyboard)
+    return keyboard
+
+
 def main_menu_keyboard(
     *,
     goals_open: bool,

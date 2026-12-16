@@ -8,6 +8,13 @@ import logging
 
 from bot import texts
 from bot.flows.activity import handle_activity_input, handle_activity_menu, show_activity_menu
+from bot.flows.calendar import (
+    back_to_days,
+    handle_calendar_days,
+    handle_calendar_view,
+    handle_calendar_weeks,
+    show_calendar,
+)
 from bot.flows.consent import handle_consent, show_consent
 from bot.flows.common import reset_to_menu
 from bot.flows.goals import handle_goal_habit, handle_goal_quit
@@ -41,6 +48,8 @@ BACK_TARGETS = {
     DialogState.REPORT_CHILL: show_report_menu,
     DialogState.REPORT_SICK: show_report_menu,
     DialogState.ACTIVITY_INPUT: show_activity_menu,
+    DialogState.CALENDAR_DAYS: show_calendar,
+    DialogState.CALENDAR_VIEW: back_to_days,
 }
 
 HANDLERS = {
@@ -54,6 +63,9 @@ HANDLERS = {
     DialogState.ACTIVITY_MENU: handle_activity_menu,
     DialogState.PAUSE_MENU: handle_pause_confirm,
     DialogState.PAUSE_CANCEL: handle_cancel_confirm,
+    DialogState.CALENDAR_WEEKS: handle_calendar_weeks,
+    DialogState.CALENDAR_DAYS: handle_calendar_days,
+    DialogState.CALENDAR_VIEW: handle_calendar_view,
 }
 
 
