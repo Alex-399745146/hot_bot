@@ -151,7 +151,7 @@ class ParticipantPeriodAdmin(admin.ModelAdmin):
 class PausedParticipantAdmin(ParticipantPeriodAdmin):
     """Только те, кто сейчас на паузе."""
 
-    list_display = ("participant_name", "period", "pause_since", "pause_days", "final_status")
+    list_display = ("participant_name", "period", "pause_months", "pause_since", "pause_days", "final_status")
     list_filter = (("period", admin.RelatedOnlyFieldListFilter),)
     inlines = ()
     ordering = ("-period__year", "-period__month", "participant__last_name")

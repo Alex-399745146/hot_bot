@@ -5,7 +5,7 @@
 
 from vk_api.keyboard import VkKeyboard, VkKeyboardColor
 
-from bot import texts
+from bot import constants, texts
 
 
 def _back_row(keyboard: VkKeyboard) -> None:
@@ -91,7 +91,14 @@ def activity_keyboard(*, self_available: bool) -> VkKeyboard:
     return keyboard
 
 
-def main_menu_keyboard(*, goals_open: bool, has_goals: bool, is_paused: bool = False) -> VkKeyboard:
+def main_menu_keyboard(
+    *,
+    goals_open: bool,
+    has_goals: bool,
+    is_paused: bool = False,
+    pause_months: int = 0,
+    return_open: bool = False,
+) -> VkKeyboard:
     """Главное меню.
 
     goals_open — открыто окно целей (29–04);
@@ -107,7 +114,13 @@ def main_menu_keyboard(*, goals_open: bool, has_goals: bool, is_paused: bool = F
     keyboard.add_line()
 
     if is_paused:
-        if goals_open:
+        if pause_months >= constants.MAX_PAUSE_MONTHS:
+            if return_open:
+                keyboard.add_button(texts.BTN_CONSENT_YES, color=VkKeyboardColor.POSITIVE)
+                if pause_months == constants.MAX_PAUSE_MONTHS:
+                    keyboard.add_button(texts.BTN_PAUSE, color=VkKeyboardColor.SECONDARY)
+                keyboard.add_line()
+        elif goals_open:
             keyboard.add_button(texts.BTN_CANCEL_PAUSE, color=VkKeyboardColor.PRIMARY)
             keyboard.add_line()
     elif goals_open:

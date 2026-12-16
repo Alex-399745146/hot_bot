@@ -33,7 +33,9 @@ def _drop_marks(participation: ParticipantPeriod) -> None:
 
 def start_pause(participation: ParticipantPeriod) -> None:
     """Перевести участие в паузу и закрыть весь период статусом «Пауза»."""
-    if participation.status == ParticipantPeriod.Status.PAUSED:
+    if participation.status == ParticipantPeriod.Status.PAUSED and (
+        participation.pause_months != constants.MAX_PAUSE_MONTHS
+    ):
         return
 
     with transaction.atomic():
@@ -69,6 +71,22 @@ def start_pause(participation: ParticipantPeriod) -> None:
     )
 
 
+def return_to_season(participation: ParticipantPeriod) -> None:
+    """Вернуться в сезон («Участвую» после 3 пауз): статус участия, серия пауз — 0."""
+    if participation.status != ParticipantPeriod.Status.PAUSED:
+        return
+
+    participation.status = ParticipantPeriod.Status.PARTICIPATING
+    participation.pause_months = 0
+    participation.save(update_fields=("status", "pause_months"))
+
+    logger.info(
+        "Возврат в сезон: vk_id=%s период=%s",
+        participation.participant.vk_id,
+        participation.period.label,
+    )
+
+
 def cancel_pause(participation: ParticipantPeriod) -> None:
     """Вернуть в сезон: снять паузу, откатить счётчик, прошедшие дни → Chill."""
     if participation.status != ParticipantPeriod.Status.PAUSED:
@@ -78,7 +96,8 @@ def cancel_pause(participation: ParticipantPeriod) -> None:
         _drop_marks(participation)
 
         participation.status = ParticipantPeriod.Status.PARTICIPATING
-        participation.pause_months = max(0, participation.pause_months - 1)
+        # Участвует — серия пауз подряд прервана.
+        participation.pause_months = 0
         participation.save(update_fields=("status", "pause_months"))
 
         period = participation.period

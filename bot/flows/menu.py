@@ -11,7 +11,7 @@ from bot import texts
 from bot.flows.common import reset_to_menu
 from bot.flows.activity import show_activity_menu
 from bot.flows.goals import start_goals
-from bot.flows.pause import show_cancel_confirm, show_pause_confirm
+from bot.flows.pause import handle_return_from_pause, show_cancel_confirm, show_pause_confirm
 from bot.flows.info import show_instruction
 from bot.flows.report import show_report_menu
 from bot.keyboard import main_menu_keyboard
@@ -47,6 +47,8 @@ class MenuContext:
     next_goals_to: date | None = None
     today_mark: DayMark | None = None
     is_paused: bool = False
+    pause_months: int = 0
+    return_open: bool = False
 
     def next_window(self) -> tuple[date, date]:
         """Ближайшее будущее окно целей; если данных нет — окно текущего сезона."""
@@ -82,6 +84,7 @@ def get_context(participant, today: date | None = None) -> MenuContext:
     ).first()
 
     is_paused = participation.status == ParticipantPeriod.Status.PAUSED
+    return_open = period.goals_from <= today <= period.starts_on
 
     return MenuContext(
         period=period,
@@ -91,6 +94,8 @@ def get_context(participant, today: date | None = None) -> MenuContext:
         next_goals_to=upcoming.goals_to if upcoming else None,
         today_mark=today_mark,
         is_paused=is_paused,
+        pause_months=participation.pause_months,
+        return_open=return_open,
     )
 
 
@@ -127,6 +132,8 @@ def show_menu(vk, participant, prefix: str = "") -> None:
             goals_open=context.goals_open,
             has_goals=context.has_goals,
             is_paused=context.is_paused,
+            pause_months=context.pause_months,
+            return_open=context.return_open,
         ),
     )
 
@@ -137,6 +144,14 @@ def handle_menu(vk, participant, text: str) -> None:
 
     if text == texts.BTN_PAUSE:
         show_pause_confirm(vk, participant)
+        return
+
+    if text == texts.BTN_CONSENT_YES and context.is_paused:
+        handle_return_from_pause(vk, participant)
+        return
+
+    if text in {texts.BTN_GOALS, texts.BTN_GOALS_EDIT} and context.is_paused:
+        send_message(vk, participant.vk_id, texts.PAUSED_NOTICE)
         return
 
     if text == texts.BTN_CANCEL_PAUSE:

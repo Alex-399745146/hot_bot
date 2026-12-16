@@ -27,7 +27,11 @@ def start_goals(vk, participant) -> None:
         send_message(vk, participant.vk_id, texts.SEASON_NOT_OPEN)
         return
 
-    start_participation(participant, period)
+    participation, _ = start_participation(participant, period)
+
+    if participation.status == ParticipantPeriod.Status.EXCLUDED:
+        send_message(vk, participant.vk_id, texts.EXCLUDED_NOTICE.format(period=period.label))
+        return
 
     set_state(participant, DialogState.GOAL_HABIT)
     update_payload(participant, goal_habit="")
@@ -81,10 +85,17 @@ def handle_goal_quit(vk, participant, text: str) -> None:
         return
 
     participation, _ = start_participation(participant, period)
+
+    if participation.status == ParticipantPeriod.Status.EXCLUDED:
+        send_message(vk, participant.vk_id, texts.EXCLUDED_NOTICE.format(period=period.label))
+        return
+
     participation.goal_habit = habit
     participation.goal_quit = value
     participation.goals_set_at = timezone.now()
-    participation.save(update_fields=("goal_habit", "goal_quit", "goals_set_at"))
+    # Участвует — серия пауз подряд прервана.
+    participation.pause_months = 0
+    participation.save(update_fields=("goal_habit", "goal_quit", "goals_set_at", "pause_months"))
 
     # Постановка целей = участие: снимаем Паузу и закрываем пропущенные дни.
     from bot.services.closing import close_participation

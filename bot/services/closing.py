@@ -17,8 +17,9 @@ from datetime import date, datetime, time, timedelta
 from django.utils import timezone
 
 from bot import constants
-from bot.models import DayMark, ParticipantPeriod
+from bot.models import DayMark, ParticipantPeriod, Period
 from bot.services.clock import reporting_date
+from bot.services.periods import current_period
 
 logger = logging.getLogger("bot")
 
@@ -37,6 +38,8 @@ def close_days(today: date | None = None) -> int:
     participations = ParticipantPeriod.objects.select_related("period").filter(
         status=ParticipantPeriod.Status.PARTICIPATING,
     )
+
+    apply_three_pause_rule(today)
 
     for participation in participations:
         created_total += close_participation(participation, today)
@@ -67,6 +70,69 @@ def close_participation(participation: ParticipantPeriod, today: date | None = N
         )
 
     return _fill_chill(participation, today)
+
+
+def apply_three_pause_rule(today: date | None = None) -> int:
+    """Правило трёх пауз: с 4-го числа не вернувшийся получает статус X.
+
+    Смотрим прошлый сезон: если участник был на паузе 3+ месяца подряд и в новом
+    сезоне не выбрал «Участвую» — исключаем (X), все дни сезона — «Пауза».
+    Явная 4-я пауза (с предупреждением) остаётся паузой.
+    """
+    today = today or reporting_date()
+    period = current_period(today)
+    if period is None:
+        return 0
+
+    if today < period.starts_on + timedelta(days=3):
+        return 0
+
+    previous = Period.objects.filter(ends_on__lt=period.starts_on).order_by("-ends_on").first()
+    if previous is None:
+        return 0
+
+    candidates = ParticipantPeriod.objects.filter(
+        period=previous,
+        status=ParticipantPeriod.Status.PAUSED,
+        pause_months__gte=constants.MAX_PAUSE_MONTHS,
+    ).select_related("participant")
+
+    excluded = 0
+    for old in candidates:
+        current = ParticipantPeriod.objects.filter(
+            participant=old.participant,
+            period=period,
+        ).first()
+
+        if current is None:
+            current = ParticipantPeriod.objects.create(
+                participant=old.participant,
+                period=period,
+                status=ParticipantPeriod.Status.EXCLUDED,
+                pause_months=old.pause_months,
+            )
+        elif current.status == ParticipantPeriod.Status.PARTICIPATING:
+            continue  # вернулся в сезон
+        elif current.status == ParticipantPeriod.Status.EXCLUDED:
+            continue
+        elif (
+            current.status == ParticipantPeriod.Status.PAUSED
+            and current.pause_months > constants.MAX_PAUSE_MONTHS
+        ):
+            continue  # явно подтвердил 4-ю паузу, предупреждён
+        else:
+            current.status = ParticipantPeriod.Status.EXCLUDED
+            current.save(update_fields=("status",))
+
+        _fill_paused(current)
+        excluded += 1
+        logger.info(
+            "Статус X: vk_id=%s период=%s",
+            old.participant.vk_id,
+            period.label,
+        )
+
+    return excluded
 
 
 def _auto_pause(participation: ParticipantPeriod) -> None:
