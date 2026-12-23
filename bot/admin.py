@@ -103,6 +103,7 @@ class ParticipantPeriodAdmin(admin.ModelAdmin):
         "points",
         "activity_points",
         "chill_days",
+        "late_days",
         "final_status",
     )
     list_display_links = ("participant_name",)
@@ -141,6 +142,10 @@ class ParticipantPeriodAdmin(admin.ModelAdmin):
     @admin.display(description="Chill")
     def chill_days(self, obj):
         return score_participation(obj).chill
+
+    @admin.display(description="Опоздания")
+    def late_days(self, obj):
+        return score_participation(obj).late
 
     @admin.display(description="Статус")
     def final_status(self, obj):
