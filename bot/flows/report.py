@@ -247,14 +247,35 @@ def _submit_done(vk, participant, context: ReportContext) -> None:
         len(files),
     )
 
+    late_number = _late_count(context) + 1
     if status == DayMark.Status.OP1:
-        message = texts.REPORT_DONE_OP1.format(date=f"{context.day:%d.%m.%Y}")
+        message = texts.REPORT_DONE_OP1.format(
+            date=f"{context.day:%d.%m.%Y}",
+            n=late_number,
+            limit=constants.MAX_LATE_WITH_POINTS,
+        )
     elif status == DayMark.Status.OP0:
-        message = texts.REPORT_DONE_OP0.format(date=f"{context.day:%d.%m.%Y}")
+        message = texts.REPORT_DONE_OP0.format(
+            date=f"{context.day:%d.%m.%Y}",
+            n=late_number,
+            limit=constants.MAX_LATE_WITH_POINTS,
+        )
     else:
         message = texts.REPORT_DONE_SAVED
 
     _finish(vk, participant, message)
+
+
+def _late_count(context: ReportContext) -> int:
+    """Сколько опозданий уже было в сезоне (без учёта текущего дня)."""
+    return (
+        DayMark.objects.filter(
+            participant_period=context.participation,
+            status__in=(DayMark.Status.OP1, DayMark.Status.OP0),
+        )
+        .exclude(date=context.day)
+        .count()
+    )
 
 
 def _resolve_status(context: ReportContext, status: str) -> str:
@@ -263,15 +284,7 @@ def _resolve_status(context: ReportContext, status: str) -> str:
     if context.day >= today or status != DayMark.Status.DONE:
         return status
 
-    late_count = (
-        DayMark.objects.filter(
-            participant_period=context.participation,
-            status__in=(DayMark.Status.OP1, DayMark.Status.OP0),
-        )
-        .exclude(date=context.day)
-        .count()
-    )
-    if late_count < constants.MAX_LATE_WITH_POINTS:
+    if _late_count(context) < constants.MAX_LATE_WITH_POINTS:
         return DayMark.Status.OP1
     return DayMark.Status.OP0
 
