@@ -26,6 +26,7 @@ class Score:
     late: int  # ОП_1 + ОП_0
     paused: bool  # сезон не начат (Пауза)
     activity_points: int = 0  # активности: 1 балл каждая
+    participation_status: str = ParticipantPeriod.Status.PARTICIPATING
 
     @property
     def total(self) -> int:
@@ -36,9 +37,29 @@ class Score:
         return self.chill > constants.MAX_CHILL_DAYS
 
     @property
+    def excluded(self) -> bool:
+        """Статус X: три паузы подряд и не вернулся."""
+        return self.participation_status == ParticipantPeriod.Status.EXCLUDED
+
+    @property
+    def on_pause(self) -> bool:
+        """Пауза: статус участия или дни «Пауза»."""
+        return (
+            self.participation_status == ParticipantPeriod.Status.PAUSED
+            or self.paused
+        )
+
+    @property
+    def in_rating(self) -> bool:
+        """Участвует в рейтинге: не на паузе, не X, не выбыл."""
+        return not self.on_pause and not self.excluded and not self.is_out
+
+    @property
     def status(self) -> str:
         """Итоговый статус без учёта мест (места считает отчёт)."""
-        if self.paused:
+        if self.excluded:
+            return "X"
+        if self.on_pause:
             return "—"
         if self.is_out:
             return "Выбыл"
@@ -69,7 +90,11 @@ def score_marks(marks) -> Score:
 
 def score_participation(participation: ParticipantPeriod) -> Score:
     score = score_marks(participation.day_marks.all())
-    return replace(score, activity_points=participation.activities.count())
+    return replace(
+        score,
+        activity_points=participation.activities.count(),
+        participation_status=participation.status,
+    )
 
 
 def period_table(period) -> list[tuple[ParticipantPeriod, Score, int | None]]:
@@ -87,16 +112,14 @@ def period_table(period) -> list[tuple[ParticipantPeriod, Score, int | None]]:
     rows = [(pp, score_participation(pp)) for pp in participations]
 
     active_points = sorted(
-        {score.total for _, score in rows if not score.paused and not score.is_out},
+        {score.total for _, score in rows if score.in_rating},
         reverse=True,
     )
     places = {points: index + 1 for index, points in enumerate(active_points[:3])}
 
     result = []
     for participation, score in rows:
-        place = None
-        if not score.paused and not score.is_out:
-            place = places.get(score.total)
+        place = places.get(score.total) if score.in_rating else None
         result.append((participation, score, place))
 
     result.sort(key=lambda row: (-row[1].total, str(row[0].participant)))

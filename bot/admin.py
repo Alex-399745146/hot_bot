@@ -92,6 +92,15 @@ class DayMarkInline(admin.TabularInline):
     show_change_link = True
 
 
+class ActivityInline(admin.TabularInline):
+    """Активности участника в сезоне: просмотр рядом с днями."""
+
+    model = Activity
+    extra = 0
+    fields = ("date", "kind", "comment")
+    ordering = ("-date",)
+
+
 @admin.register(ParticipantPeriod)
 class ParticipantPeriodAdmin(admin.ModelAdmin):
     list_display = (
@@ -112,7 +121,7 @@ class ParticipantPeriodAdmin(admin.ModelAdmin):
     autocomplete_fields = ("participant", "period")
     readonly_fields = ("created_at",)
     save_on_top = True
-    inlines = (DayMarkInline,)
+    inlines = (DayMarkInline, ActivityInline)
 
     def get_queryset(self, request):
         # Отметки тянем одним запросом: скоринг считается на prefetch-кэше.
@@ -171,6 +180,7 @@ class PausedParticipantAdmin(ParticipantPeriodAdmin):
                 pause_since=Min("day_marks__date", filter=paused_days),
             )
             .filter(Q(status=ParticipantPeriod.Status.PAUSED) | Q(pause_days__gt=0))
+            .exclude(status=ParticipantPeriod.Status.EXCLUDED)
         )
 
     @admin.display(description="На паузе с", ordering="pause_since")
@@ -298,13 +308,6 @@ class ActivityAttachmentInline(admin.TabularInline):
     @admin.display(description="Превью")
     def preview(self, obj):
         return _preview_html(obj)
-
-
-class ActivityInline(admin.TabularInline):
-    model = Activity
-    extra = 0
-    fields = ("date", "kind", "comment")
-    ordering = ("-date",)
 
 
 @admin.register(Activity)
