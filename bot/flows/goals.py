@@ -11,6 +11,7 @@ from django.utils import timezone
 from bot import constants, texts
 from bot.flows.common import clear_payload, set_state, update_payload
 from bot.keyboard import back_keyboard
+from bot.models import ParticipantPeriod
 from bot.services.participants import start_participation
 from bot.services.periods import join_period
 from bot.states import DialogState
