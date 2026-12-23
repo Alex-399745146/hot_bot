@@ -74,7 +74,7 @@ DJANGO_SUPERUSER_EMAIL=admin@mail.ru
 - Сборка и логи: панель Bothost → карточка бота → «Логи»
 - Переменные: `FULL_MENU=1` (отладочный режим — кнопки целей и паузы видны вне окна 29–04), `DJANGO_DEBUG=0`, `DATA_DIR=/app/data`, `VK_GROUP_ID=242958752`, `CSRF_TRUSTED_ORIGINS=https://hotbot.bothost.tech`. Перед реальной эксплуатацией `FULL_MENU=0`.
 - Сессия в панели Bothost истекает часто — перед заливкой файлов нужно заново войти.
-- Состояние на 23.12.2026: шаг 9 этапа 2 (`bot/services/scoring.py`, `bot/admin.py`, коммит `1582bf2`) запушен в `develop`, но на Bothost ещё не залит (нужен вход в панель).
+- Состояние на 23.12.2026: шаг 9 этапа 2 (`bot/services/scoring.py`, `bot/admin.py`, коммит `1582bf2`) залит на Bothost, бот перезапущен; документация обновлена (`ac088d8`).
 
 ## Подводные камни Bothost (проверено)
 
